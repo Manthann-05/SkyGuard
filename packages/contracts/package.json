@@ -1,0 +1,16 @@
+{
+  "name": "@skyguard/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "types": "./src/schema.d.ts",
+  "exports": {
+    ".": "./src/schema.d.ts"
+  },
+  "scripts": {
+    "generate": "openapi-typescript openapi.json -o src/schema.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.6.1",
+    "typescript": "^5.8.2"
+  }
+}
