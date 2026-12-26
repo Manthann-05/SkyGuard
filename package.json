@@ -1,0 +1,21 @@
+{
+  "name": "skyguard",
+  "private": true,
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @skyguard/web dev",
+    "build:web": "pnpm --filter @skyguard/web build",
+    "lint:web": "pnpm --filter @skyguard/web lint",
+    "typecheck:web": "pnpm --filter @skyguard/web typecheck",
+    "format:check": "prettier --check \"apps/web/src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\"",
+    "format": "prettier --write \"apps/web/src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\"",
+    "check:gradients": "node scripts/check_no_gradients.mjs",
+    "contracts:types": "pnpm --filter @skyguard/contracts generate"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3"
+  }
+}
