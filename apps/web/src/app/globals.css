@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* Synoptic Chart Color Tokens (strictly flat — zero gradients) */
+  --color-chart: #e9eef0;
+  --color-ink: #0e2233;
+  --color-isobar: #1f5aa6;
+  --color-warm-front: #c8372d;
+  --color-occluded: #6b3fa0;
+  --color-clear: #1e7f63;
+
+  /* Typography */
+  --font-display: var(--font-archivo), "Archivo", sans-serif;
+  --font-sans: var(--font-ibm-plex-sans), "IBM Plex Sans", sans-serif;
+}
+
+html,
+body {
+  background-color: var(--color-chart);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.display-wdth {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 115;
+}
+
+/* Tactile offset shadow button utility (no blur, no gradient) */
+.sg-btn-shadow {
+  box-shadow: 3px 3px 0 0 #0e2233;
+}
+
+.sg-btn-shadow:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 0 #0e2233;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
