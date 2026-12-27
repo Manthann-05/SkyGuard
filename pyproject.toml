@@ -5,7 +5,7 @@ description = "SkyGuard AI monorepo for SIH 2026 Problem Statement 26073 (MoES /
 requires-python = ">=3.12,<3.13"
 
 [tool.uv.workspace]
-members = ["apps/api", "apps/worker"]
+members = ["apps/api", "apps/worker", "ml"]
 
 [dependency-groups]
 dev = [
@@ -24,7 +24,7 @@ target-version = "py312"
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["skyguard_api", "skyguard_worker"]
+known-first-party = ["skyguard_api", "skyguard_worker", "skyguard_ml"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -37,4 +37,4 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-testpaths = ["apps/api/tests", "apps/worker/tests"]
+testpaths = ["apps/api/tests", "apps/worker/tests", "ml/tests"]
