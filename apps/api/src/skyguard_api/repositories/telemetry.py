@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,6 +49,35 @@ class TelemetryRepository:
         station = (await self._session.execute(stmt)).scalar_one()
         await self._session.commit()
         return station
+
+    async def get_observation_ingest_state(
+        self,
+        items: list[ObservationIn],
+    ) -> tuple[dict[str, datetime], set[tuple[str, datetime]]]:
+        """Lock target stations and read their latest and matching observation timestamps."""
+        station_ids = sorted({item.station_id for item in items})
+        await self._session.execute(
+            select(Station.id)
+            .where(Station.id.in_(station_ids))
+            .order_by(Station.id)
+            .with_for_update()
+        )
+
+        latest_stmt = (
+            select(Observation.station_id, func.max(Observation.ts))
+            .where(Observation.station_id.in_(station_ids))
+            .group_by(Observation.station_id)
+        )
+        latest_rows = (await self._session.execute(latest_stmt)).all()
+        latest = {str(station_id): ts for station_id, ts in latest_rows if ts is not None}
+
+        observation_keys = {(item.station_id, item.ts) for item in items}
+        existing_stmt = select(Observation.station_id, Observation.ts).where(
+            tuple_(Observation.station_id, Observation.ts).in_(observation_keys)
+        )
+        existing_rows = (await self._session.execute(existing_stmt)).all()
+        existing = {(str(station_id), ts) for station_id, ts in existing_rows}
+        return latest, existing
 
     async def insert_observations_immutable(
         self,

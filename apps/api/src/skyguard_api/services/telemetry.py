@@ -91,7 +91,30 @@ class TelemetryService:
         if missing_stations:
             raise LookupError(f"Unknown station_id(s): {', '.join(missing_stations)}")
 
-        accepted, duplicates = await self._repo.insert_observations_immutable(items)
+        latest_by_station, existing_keys = await self._repo.get_observation_ingest_state(items)
+        candidates: list[ObservationIn] = []
+        duplicates: list[ObservationIn] = []
+        out_of_order: list[ObservationIn] = []
+        seen_keys: set[tuple[str, datetime]] = set()
+        for item in items:
+            key = (item.station_id, item.ts)
+            if key in existing_keys or key in seen_keys:
+                duplicates.append(item)
+            else:
+                seen_keys.add(key)
+                if (
+                    item.station_id in latest_by_station
+                    and item.ts < latest_by_station[item.station_id]
+                ):
+                    out_of_order.append(item)
+                else:
+                    candidates.append(item)
+
+        # A batch is one ingest operation; sort fresh readings so valid batches may arrive
+        # in any order while late readings relative to stored history remain quarantined.
+        candidates.sort(key=lambda item: (item.station_id, item.ts))
+        accepted, raced_duplicates = await self._repo.insert_observations_immutable(candidates)
+        duplicates.extend(raced_duplicates)
 
         for dup in duplicates:
             await self._repo.record_ingest_event(
@@ -100,6 +123,14 @@ class TelemetryService:
                 event_code="DUPLICATE_PACKET",
                 raw_payload=dup.model_dump(mode="json"),
                 simulated=dup.simulated,
+            )
+        for item in out_of_order:
+            await self._repo.record_ingest_event(
+                station_id=item.station_id,
+                ts=item.ts,
+                event_code="OUT_OF_ORDER_PACKET",
+                raw_payload=item.model_dump(mode="json"),
+                simulated=item.simulated,
             )
 
         await self._repo.commit()
@@ -126,10 +157,21 @@ class TelemetryService:
                     },
                 )
                 queued_count += 1
+            for item in out_of_order:
+                await self._publisher.publish(
+                    settings.redis_stream_obs,
+                    {
+                        "payload": json.dumps(item.model_dump(mode="json")),
+                        "is_duplicate": "false",
+                        "is_out_of_order": "true",
+                        "ingested_at": received_at.isoformat(),
+                    },
+                )
+                queued_count += 1
 
         return IngestResponse(
             accepted_count=len(accepted),
-            quarantined_count=len(duplicates),
+            quarantined_count=len(duplicates) + len(out_of_order),
             queued_count=queued_count,
             station_ids=unique_station_ids,
             request_received_at=received_at,

@@ -48,7 +48,12 @@ def _log(level: str, message: str, **extra: Any) -> None:
     print(json.dumps(payload), file=sys.stdout, flush=True)
 
 
-def _parse_obs_payload(raw_json: str, *, is_duplicate: bool) -> ObservationInput:
+def _parse_obs_payload(
+    raw_json: str,
+    *,
+    is_duplicate: bool,
+    is_out_of_order: bool = False,
+) -> ObservationInput:
     data = json.loads(raw_json)
     ts_raw = str(data["ts"]).replace("Z", "+00:00")
     ts = datetime.fromisoformat(ts_raw)
@@ -64,6 +69,7 @@ def _parse_obs_payload(raw_json: str, *, is_duplicate: bool) -> ObservationInput
         source=str(data.get("source", "api")),
         simulated=bool(data.get("simulated", False)),
         is_duplicate=is_duplicate,
+        is_out_of_order=is_out_of_order,
     )
 
 
@@ -142,6 +148,7 @@ def _fit_state_from_history(
 async def _persist_verdict(
     session: AsyncSession,
     verdict_json: dict[str, Any],
+    raw_payload: dict[str, Any],
     *,
     is_anomaly: bool,
 ) -> tuple[str, str | None]:
@@ -174,6 +181,31 @@ async def _persist_verdict(
         },
     )
 
+    if verdict_json["class"] == "corrupt":
+        audit_codes = {
+            str(evidence["code"])
+            for evidence in verdict_json["evidence"]
+            if evidence.get("layer") in {"L0", "L1"}
+            and evidence.get("code") not in {"DUPLICATE_PACKET", "OUT_OF_ORDER_PACKET"}
+        }
+        for event_code in sorted(audit_codes):
+            await session.execute(
+                text(
+                    "INSERT INTO ingest_events "
+                    "(id, station_id, ts, event_code, raw_payload, simulated) "
+                    "VALUES (CAST(:id AS uuid), :station_id, :ts, :event_code, "
+                    "CAST(:raw_payload AS jsonb), :simulated)"
+                ),
+                {
+                    "id": str(uuid4()),
+                    "station_id": verdict_json["station_id"],
+                    "ts": datetime.fromisoformat(verdict_json["ts"]),
+                    "event_code": event_code,
+                    "raw_payload": json.dumps(raw_payload),
+                    "simulated": verdict_json["simulated"],
+                },
+            )
+
     alert_id: str | None = None
     if is_anomaly:
         alert_id = str(uuid4())
@@ -199,7 +231,13 @@ async def process_stream_message(
     if not raw_payload:
         return None
     is_duplicate = fields.get("is_duplicate", "false").lower() == "true"
-    obs = _parse_obs_payload(raw_payload, is_duplicate=is_duplicate)
+    is_out_of_order = fields.get("is_out_of_order", "false").lower() == "true"
+    raw_data = json.loads(raw_payload)
+    obs = _parse_obs_payload(
+        raw_payload,
+        is_duplicate=is_duplicate,
+        is_out_of_order=is_out_of_order,
+    )
 
     async with session_factory() as session:
         station, history = await _load_station_and_history(
@@ -219,7 +257,10 @@ async def process_stream_message(
         )
         payload = verdict.to_json_dict()
         verdict_id, alert_id = await _persist_verdict(
-            session, payload, is_anomaly=verdict.is_anomaly
+            session,
+            payload,
+            raw_data,
+            is_anomaly=verdict.is_anomaly,
         )
         payload["verdict_id"] = verdict_id
         payload["alert_id"] = alert_id

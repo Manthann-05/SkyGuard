@@ -16,6 +16,7 @@ Phase 3 brings SkyGuard's first real-time end-to-end path online:
 3. **Immutable ingest & idempotency:**
    - `POST /api/v1/observations` inserts new readings using `ON CONFLICT (station_id, ts) DO NOTHING RETURNING station_id, ts`.
    - Duplicate `(station_id, ts)` packets are never overwritten; instead they are quarantined in `ingest_events` with `event_code="DUPLICATE_PACKET"` and reported back in the HTTP response (`quarantined_count`).
+   - Ingest locks station rows in stable ID order before reading their latest timestamps. Exact existing timestamps are duplicates; older non-duplicate timestamps are quarantined as `OUT_OF_ORDER_PACKET` and still sent to the worker for a corrupt verdict. New readings in one batch are sorted chronologically before insert.
    - Malformed/sentinel/out-of-order packets still pass through `ingest_events` auditing alongside `corrupt` verdicts so operators see data-quality faults without mutating raw history.
 4. **Live WebSocket fan-out:**
    - The worker publishes finalized verdict JSON to Redis Pub/Sub channel `skyguard:live_verdicts`.

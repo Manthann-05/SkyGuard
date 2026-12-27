@@ -51,6 +51,9 @@ def test_l0_catches_duplicates_ooo_gaps_sentinels_and_unit_mixups() -> None:
     assert (
         run_l0_ingest(_obs(t0 - timedelta(hours=2)), prev, st).suggested_class == "corrupt"
     )
+    assert (
+        run_l0_ingest(_obs(t0, is_out_of_order=True), prev, st).suggested_class == "corrupt"
+    )
     assert run_l0_ingest(_obs(t0, None, None, None), prev, st).suggested_class == "comm_gap"
     assert run_l0_ingest(_obs(t0, t_c=-999.0), prev, st).suggested_class == "corrupt"
     assert run_l0_ingest(_obs(t0, p_hpa=101325.0), prev, st).suggested_class == "corrupt"

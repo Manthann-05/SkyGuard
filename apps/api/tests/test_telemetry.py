@@ -1,5 +1,6 @@
+import json
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -78,6 +79,16 @@ class _FakeTelemetryRepo:
                 )
                 accepted.append(item)
         return accepted, dups
+
+    async def get_observation_ingest_state(
+        self, items: list[ObservationIn]
+    ) -> tuple[dict[str, datetime], set[tuple[str, datetime]]]:
+        latest: dict[str, datetime] = {}
+        for station_id, ts in self.obs:
+            if station_id not in latest or ts > latest[station_id]:
+                latest[station_id] = ts
+        keys = {(item.station_id, item.ts) for item in items}
+        return latest, keys.intersection(self.obs)
 
     async def record_ingest_event(self, **kwargs: Any) -> None:
         self.quarantined.append(kwargs)
@@ -196,6 +207,109 @@ async def test_ingest_rejects_unknown_station_and_naive_ts(
         },
     )
     assert naive.status_code == 422
+
+
+async def test_ingest_quarantines_out_of_order_without_storing_raw(
+    telemetry_client: tuple[AsyncClient, _FakeTelemetryRepo, _FakePublisher],
+) -> None:
+    ac, repo, pub = telemetry_client
+    latest = datetime(2024, 5, 29, 10, 0, tzinfo=UTC)
+    repo.obs[("IND-DEL-SAFD", latest)] = Observation(
+        station_id="IND-DEL-SAFD",
+        ts=latest,
+        t_c=35.0,
+        p_hpa=982.0,
+        rh_pct=45.0,
+        pressure_type="station",
+        source="api",
+        simulated=False,
+    )
+
+    response = await ac.post(
+        "/api/v1/observations",
+        json={
+            "observations": [
+                {
+                    "station_id": "IND-DEL-SAFD",
+                    "ts": "2024-05-29T09:00:00Z",
+                    "t_c": 34.0,
+                    "p_hpa": 982.1,
+                    "rh_pct": 46.0,
+                }
+            ]
+        },
+    )
+
+    assert response.status_code == 202
+    assert response.json()["accepted_count"] == 0
+    assert response.json()["quarantined_count"] == 1
+    assert response.json()["queued_count"] == 1
+    assert len(repo.obs) == 1
+    assert repo.quarantined[0]["event_code"] == "OUT_OF_ORDER_PACKET"
+    assert pub.published[0][1]["is_out_of_order"] == "true"
+
+
+async def test_ingest_sorts_new_observations_in_batch_before_insert(
+    telemetry_client: tuple[AsyncClient, _FakeTelemetryRepo, _FakePublisher],
+) -> None:
+    ac, repo, pub = telemetry_client
+    earlier = datetime(2024, 5, 29, 9, 0, tzinfo=UTC)
+    later = earlier + timedelta(hours=1)
+    response = await ac.post(
+        "/api/v1/observations",
+        json={
+            "observations": [
+                {
+                    "station_id": "IND-DEL-SAFD",
+                    "ts": later.isoformat(),
+                    "t_c": 35.0,
+                    "p_hpa": 982.0,
+                    "rh_pct": 45.0,
+                },
+                {
+                    "station_id": "IND-DEL-SAFD",
+                    "ts": earlier.isoformat(),
+                    "t_c": 34.0,
+                    "p_hpa": 982.1,
+                    "rh_pct": 46.0,
+                },
+            ]
+        },
+    )
+
+    assert response.status_code == 202
+    assert response.json()["accepted_count"] == 2
+    assert response.json()["quarantined_count"] == 0
+    assert [ts for _station_id, ts in repo.obs] == [earlier, later]
+    assert [json.loads(fields["payload"])["ts"] for _, fields in pub.published] == [
+        earlier.isoformat().replace("+00:00", "Z"),
+        later.isoformat().replace("+00:00", "Z"),
+    ]
+
+
+async def test_ingest_quarantines_duplicate_timestamps_within_batch(
+    telemetry_client: tuple[AsyncClient, _FakeTelemetryRepo, _FakePublisher],
+) -> None:
+    ac, repo, pub = telemetry_client
+    observation = {
+        "station_id": "IND-DEL-SAFD",
+        "ts": "2024-05-29T09:00:00Z",
+        "t_c": 34.0,
+        "p_hpa": 982.1,
+        "rh_pct": 46.0,
+    }
+
+    response = await ac.post(
+        "/api/v1/observations",
+        json={"observations": [observation, {**observation, "t_c": 35.0}]},
+    )
+
+    assert response.status_code == 202
+    assert response.json()["accepted_count"] == 1
+    assert response.json()["quarantined_count"] == 1
+    assert len(repo.obs) == 1
+    assert repo.quarantined[0]["event_code"] == "DUPLICATE_PACKET"
+    assert [fields["is_duplicate"] for _, fields in pub.published] == ["false", "true"]
 
 
 async def test_alerts_and_verdicts_contracts(
