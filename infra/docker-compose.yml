@@ -53,9 +53,12 @@ services:
       context: ..
       dockerfile: infra/Dockerfile.worker
     environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-skyguard}:${POSTGRES_PASSWORD:-skyguard_local}@timescaledb:5432/${POSTGRES_DB:-skyguard}
       REDIS_URL: redis://redis:6379/0
       REDIS_STREAM_OBS: ${REDIS_STREAM_OBS:-skyguard:observations}
     depends_on:
+      timescaledb:
+        condition: service_healthy
       redis:
         condition: service_healthy
 
