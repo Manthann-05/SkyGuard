@@ -10,12 +10,12 @@ check-gradients:
 	node scripts/check_no_gradients.mjs
 
 lint:
-	uv run ruff check apps/api apps/worker scripts
+	uv run ruff check apps/api apps/worker ml scripts
 	pnpm lint:web
 	pnpm format:check
 
 typecheck:
-	uv run mypy apps/api/src apps/worker/src
+	uv run mypy apps/api/src apps/worker/src ml/src
 	pnpm typecheck:web
 
 test:
@@ -28,5 +28,4 @@ contracts:
 check: check-gradients lint typecheck test
 
 eval:
-	@echo "Evaluation harness will be implemented in Phase 2 (ml/eval/)."
-	@exit 1
+	uv run python -m skyguard_ml.eval.runner

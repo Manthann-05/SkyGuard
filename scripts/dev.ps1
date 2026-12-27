@@ -1,5 +1,5 @@
 param(
-  [ValidateSet("check", "lint", "typecheck", "test", "gradients", "contracts", "up", "down")]
+  [ValidateSet("check", "lint", "typecheck", "test", "gradients", "contracts", "eval", "up", "down")]
   [string]$Task = "check"
 )
 
@@ -16,19 +16,22 @@ switch ($Task) {
     node scripts/check_no_gradients.mjs
   }
   "lint" {
-    uv run ruff check apps/api apps/worker scripts
+    uv run ruff check apps/api apps/worker ml scripts
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     pnpm lint:web
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     pnpm format:check
   }
   "typecheck" {
-    uv run mypy apps/api/src apps/worker/src
+    uv run mypy apps/api/src apps/worker/src ml/src
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     pnpm typecheck:web
   }
   "test" {
     uv run pytest
+  }
+  "eval" {
+    uv run python -m skyguard_ml.eval.runner
   }
   "contracts" {
     uv run python scripts/export_openapi.py
