@@ -11,10 +11,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://skyguard:change-me-local-only@localhost:5432/skyguard"
     redis_url: str = "redis://localhost:6379/0"
     redis_stream_obs: str = "skyguard:observations"
+    redis_channel_verdicts: str = "skyguard:live_verdicts"
     cors_origins: str = "http://localhost:3000"
     api_key_pepper: str = "change-me-local-only"
     ask_station_enabled: bool = False
-    model_version: str = "0.1.0-skeleton"
+    model_version: str = "2026.12.p3-l0l2"
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -37,8 +37,8 @@ class SystemService:
         settings = get_settings()
         return ModelInfoResponse(
             model_version=settings.model_version,
-            phase="phase-1-skeleton",
-            status="not_trained",
+            phase="phase-3-core-detection",
+            status="l0_l1_l2_active",
             cascade_layers=["L0", "L1", "L2", "L3", "L4", "L5"],
             parity_scope=["L0", "L1", "L3"],
             metrics={},

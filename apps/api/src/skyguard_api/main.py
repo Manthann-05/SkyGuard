@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from skyguard_api.config import get_settings
 from skyguard_api.logging import configure_logging
 from skyguard_api.routers.system import router as system_router
+from skyguard_api.routers.telemetry import router as telemetry_router
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(system_router)
+    app.include_router(telemetry_router)
     return app
 
 
