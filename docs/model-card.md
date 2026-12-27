@@ -11,7 +11,7 @@
 ## Measured Baseline — `threshold_baseline_v1` (Phase 2)
 - **Data mode:** `simulated` (seed `2026073`, 30 Indian reference stations across coast/plains/desert/hills, hourly 2023–2024, simulated analogs of real-event windows)
 - **Evaluated on:** Future year `2024` (24 train stations = `test_temporal_2024`, 6 held-out stations = `test_spatial_held_out_2024`)
-- **Command:** `uv run python -m skyguard_ml.eval.runner`
+- **Command:** `uv run --package skyguard-ml python -m skyguard_ml.eval.runner`
 
 | Split | Precision | Recall | Event-F1 | TP / FP / FN | Clean FA/stn-wk | Weather-event FA/stn-wk | ECE (10 bins) |
 | --- | ---: | ---: | ---: | :---: | ---: | ---: | ---: |

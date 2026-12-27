@@ -31,7 +31,7 @@ switch ($Task) {
     uv run pytest
   }
   "eval" {
-    uv run python -m skyguard_ml.eval.runner
+    uv run --package skyguard-ml python -m skyguard_ml.eval.runner
   }
   "contracts" {
     uv run python scripts/export_openapi.py

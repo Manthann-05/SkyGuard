@@ -28,4 +28,4 @@ contracts:
 check: check-gradients lint typecheck test
 
 eval:
-	uv run python -m skyguard_ml.eval.runner
+	uv run --package skyguard-ml python -m skyguard_ml.eval.runner

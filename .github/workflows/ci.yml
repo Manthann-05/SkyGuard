@@ -28,7 +28,7 @@ jobs:
       - run: uv run ruff check apps/api apps/worker ml scripts
       - run: uv run mypy apps/api/src apps/worker/src ml/src
       - run: uv run pytest
-      - run: uv run python -m skyguard_ml.eval.runner --output /tmp/eval_threshold_baseline.json
+      - run: uv run --package skyguard-ml python -m skyguard_ml.eval.runner --output /tmp/eval_threshold_baseline.json
 
   web-checks:
     name: Web (ESLint, Prettier, TypeScript, Build)
