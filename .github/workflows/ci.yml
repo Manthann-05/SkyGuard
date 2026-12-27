@@ -29,6 +29,10 @@ jobs:
       - run: uv run mypy apps/api/src apps/worker/src ml/src
       - run: uv run pytest
       - run: uv run --package skyguard-ml python -m skyguard_ml.eval.runner --output /tmp/eval_threshold_baseline.json
+      - name: Check OpenAPI contract drift
+        run: |
+          uv run python scripts/export_openapi.py
+          git diff --exit-code packages/contracts/openapi.json
 
   web-checks:
     name: Web (ESLint, Prettier, TypeScript, Build)
