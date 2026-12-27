@@ -48,7 +48,8 @@ export interface paths {
         /** List Stations */
         get: operations["list_stations_api_v1_stations_get"];
         put?: never;
-        post?: never;
+        /** Upsert Station */
+        post: operations["upsert_station_api_v1_stations_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -72,10 +73,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stations/{station_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Station */
+        get: operations["get_station_api_v1_stations__station_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stations/{station_id}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Station Series */
+        get: operations["get_station_series_api_v1_stations__station_id__series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ingest Observations */
+        post: operations["ingest_observations_api_v1_observations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Alerts */
+        get: operations["list_alerts_api_v1_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/verdicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Verdicts */
+        get: operations["list_verdicts_api_v1_verdicts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AlertItem */
+        AlertItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Verdict Id
+             * Format: uuid
+             */
+            verdict_id: string;
+            /** Status */
+            status: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Closed At */
+            closed_at?: string | null;
+            verdict: components["schemas"]["VerdictItem"];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -106,6 +215,22 @@ export interface components {
              */
             ts: string;
         };
+        /** IngestResponse */
+        IngestResponse: {
+            /** Accepted Count */
+            accepted_count: number;
+            /** Quarantined Count */
+            quarantined_count: number;
+            /** Queued Count */
+            queued_count: number;
+            /** Station Ids */
+            station_ids: string[];
+            /**
+             * Request Received At
+             * Format: date-time
+             */
+            request_received_at: string;
+        };
         /** ModelInfoResponse */
         ModelInfoResponse: {
             /** Model Version */
@@ -123,11 +248,102 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ObservationIn */
+        ObservationIn: {
+            /** Station Id */
+            station_id: string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** T C */
+            t_c?: number | null;
+            /** P Hpa */
+            p_hpa?: number | null;
+            /** Rh Pct */
+            rh_pct?: number | null;
+            /** @default station */
+            pressure_type: components["schemas"]["PressureType"];
+            /**
+             * Source
+             * @default api
+             */
+            source: string;
+            /**
+             * Simulated
+             * @default false
+             */
+            simulated: boolean;
+        };
+        /** ObservationIngestRequest */
+        ObservationIngestRequest: {
+            /** Observations */
+            observations: components["schemas"]["ObservationIn"][];
+        };
         /**
          * PressureType
          * @enum {string}
          */
         PressureType: "station" | "sea_level";
+        /** SeriesPoint */
+        SeriesPoint: {
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** T C */
+            t_c?: number | null;
+            /** P Hpa */
+            p_hpa?: number | null;
+            /** Rh Pct */
+            rh_pct?: number | null;
+            pressure_type: components["schemas"]["PressureType"];
+            /** Source */
+            source: string;
+            /** Simulated */
+            simulated: boolean;
+            verdict_class?: components["schemas"]["VerdictClass"] | null;
+            /** Confidence */
+            confidence?: number | null;
+            severity_level?: components["schemas"]["SeverityLevel"] | null;
+            /** Explanation */
+            explanation?: string | null;
+            /** Imputed T C */
+            imputed_t_c?: number | null;
+            /** Imputed P Hpa */
+            imputed_p_hpa?: number | null;
+            /** Imputed Rh Pct */
+            imputed_rh_pct?: number | null;
+        };
+        /**
+         * SeverityLevel
+         * @enum {string}
+         */
+        SeverityLevel: "info" | "warning" | "critical";
+        /** StationCreate */
+        StationCreate: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Elevation M */
+            elevation_m: number;
+            /**
+             * Cadence S
+             * @default 3600
+             */
+            cadence_s: number;
+            /** @default station */
+            pressure_type: components["schemas"]["PressureType"];
+            /** Region */
+            region?: string | null;
+        };
         /** StationResponse */
         StationResponse: {
             /** Id */
@@ -146,6 +362,15 @@ export interface components {
             /** Region */
             region?: string | null;
         };
+        /** StationSeriesResponse */
+        StationSeriesResponse: {
+            /** Station Id */
+            station_id: string;
+            /** Count */
+            count: number;
+            /** Points */
+            points: components["schemas"]["SeriesPoint"][];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -158,6 +383,53 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * VerdictClass
+         * @enum {string}
+         */
+        VerdictClass: "normal" | "weather_event" | "spike" | "frozen" | "drift" | "step_bias" | "noise_burst" | "comm_gap" | "corrupt" | "uncertain";
+        /** VerdictItem */
+        VerdictItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Station Id */
+            station_id: string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            class: components["schemas"]["VerdictClass"];
+            /** Confidence */
+            confidence: number;
+            /** Severity Score */
+            severity_score: number;
+            severity_level: components["schemas"]["SeverityLevel"];
+            /** Parameters */
+            parameters: string[];
+            /** Layer Scores */
+            layer_scores: {
+                [key: string]: unknown;
+            };
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            }[];
+            /** Explanation */
+            explanation: string;
+            /** Model Version */
+            model_version: string;
+            /** Simulated */
+            simulated: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
     };
     responses: never;
@@ -239,6 +511,39 @@ export interface operations {
             };
         };
     };
+    upsert_station_api_v1_stations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     current_model_api_v1_models_current_get: {
         parameters: {
             query?: never;
@@ -255,6 +560,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelInfoResponse"];
+                };
+            };
+        };
+    };
+    get_station_api_v1_stations__station_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                station_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_station_series_api_v1_stations__station_id__series_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                station_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationSeriesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_observations_api_v1_observations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObservationIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_alerts_api_v1_alerts_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                station_id?: string | null;
+                severity_level?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_verdicts_api_v1_verdicts_get: {
+        parameters: {
+            query?: {
+                station_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerdictItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

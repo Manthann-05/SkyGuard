@@ -1,3 +1,4 @@
+import { LiveFeedStrip } from "@/components/LiveFeedStrip";
 import { Button } from "@/components/ui/Button";
 
 interface TokenSwatch {
@@ -103,12 +104,13 @@ export default function HomePage() {
 
       <section className="mt-10 border-t-2 border-ink pt-6" aria-labelledby="units-heading">
         <h2 id="units-heading" className="text-sm font-semibold uppercase tracking-[0.14em]">
-          Tabular Numeral Check
+          Phase 3 Live Verdict Feed (L0–L2)
         </h2>
         <p className="tabular-nums mt-2 text-sm text-ink/85">
           Reference input units only: T (°C) · P (hPa) · RH (%). Placeholder specimen — live API
           health at <code>/api/v1/healthz</code>.
         </p>
+        <LiveFeedStrip />
       </section>
     </main>
   );
