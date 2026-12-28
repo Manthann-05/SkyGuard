@@ -120,8 +120,8 @@ def run_l2_temporal(
     state: StationHarmonicState | None,
     recent_residuals: dict[str, list[float]] | None = None,
     *,
-    z_threshold: float = 4.0,
-    drift_mean_z: float = 2.0,
+    z_threshold: float = 4.8,
+    drift_mean_z: float = 2.5,
 ) -> LayerResult:
     """Score current reading against fitted annual/24h/12h harmonics."""
     if state is None:

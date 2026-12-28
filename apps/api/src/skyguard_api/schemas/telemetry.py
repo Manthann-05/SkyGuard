@@ -99,3 +99,13 @@ class StationSeriesResponse(BaseModel):
     station_id: str
     count: int
     points: list[SeriesPoint]
+
+
+class SensorHealthItem(BaseModel):
+    station_id: str
+    parameter: str
+    day: str
+    score: float = Field(ge=0.0, le=100.0)
+    drift_rate: float | None = None
+    days_to_oot_low: int | None = None
+    days_to_oot_high: int | None = None

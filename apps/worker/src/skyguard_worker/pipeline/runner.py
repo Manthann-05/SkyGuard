@@ -282,22 +282,7 @@ def evaluate_observation(
         )
         sev_score, sev_level = _severity_from_score(peak_score, len(params))
 
-    # Optional: compute non-destructive imputations for anomalous readings
-    corrected_dict: dict[str, dict[str, float | str]] | None = None
-    if is_anomaly and verdict_class != "uncertain" and expected:
-        imps = _compute_imputations(obs, params, expected, t_sigmas, l4.details)
-        if imps:
-            corrected_dict = {
-                p: {
-                    "value": est.value,
-                    "low": est.low,
-                    "high": est.high,
-                    "method": est.method,
-                }
-                for p, est in imps.items()
-            }
-
-    payload = VerdictPayload(
+    return VerdictPayload(
         station_id=obs.station_id,
         ts=obs.ts,
         verdict_class=verdict_class,
@@ -312,10 +297,6 @@ def evaluate_observation(
         simulated=obs.simulated,
         is_anomaly=is_anomaly,
     )
-    if corrected_dict is not None:
-        payload_dict_extra = payload.details if hasattr(payload, "details") else None
-        _ = payload_dict_extra
-    return payload
 
 
 def evaluate_with_imputations(

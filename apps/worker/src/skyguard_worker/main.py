@@ -1,10 +1,11 @@
-"""Real-time Redis Streams worker executing SkyGuard L0–L2 cascade."""
+"""Real-time Redis Streams worker executing SkyGuard L0–L5 cascade, health & imputation."""
 
 import asyncio
 import json
 import logging
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -19,9 +20,14 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from skyguard_worker.pipeline import PIPELINE_LAYERS
+from skyguard_worker.pipeline.health import evaluate_sensor_health
+from skyguard_worker.pipeline.imputation import ImputationEstimate
 from skyguard_worker.pipeline.l2_temporal import StationHarmonicState, fit_harmonic_model
+from skyguard_worker.pipeline.l3_multivariate import AutoencoderModel, load_autoencoder_json
+from skyguard_worker.pipeline.l4_spatial import NeighbourResidual
+from skyguard_worker.pipeline.l5_verdict import L5FusionModel, load_l5_model_json
 from skyguard_worker.pipeline.models import ObservationInput, StationContext
-from skyguard_worker.pipeline.runner import MODEL_VERSION_PHASE3, evaluate_observation
+from skyguard_worker.pipeline.runner import MODEL_VERSION_PHASE4, evaluate_with_imputations
 
 
 class WorkerSettings(BaseSettings):
@@ -33,8 +39,10 @@ class WorkerSettings(BaseSettings):
     redis_channel_verdicts: str = "skyguard:live_verdicts"
     consumer_group: str = "skyguard-inference"
     consumer_name: str = "worker-1"
-    history_window: int = 168  # 7 days of hourly readings for harmonic fitting & persistence
+    history_window: int = 168  # 7 days of hourly readings
     block_ms: int = 1000
+    l3_model_path: str = "ml/artifacts/l3_autoencoder.json"
+    l5_model_path: str = "ml/artifacts/l5_fusion.json"
 
 
 def _log(level: str, message: str, **extra: Any) -> None:
@@ -128,6 +136,80 @@ async def _load_station_and_history(
     return station, history
 
 
+async def _load_neighbour_residuals(
+    session: AsyncSession,
+    station_id: str,
+    target_ts: datetime,
+    window_hours: int = 2,
+) -> list[NeighbourResidual]:
+    """Load latest observations from nearby stations and compute simple residuals."""
+    lo_ts = target_ts - timedelta(hours=window_hours)
+    hi_ts = target_ts + timedelta(hours=window_hours)
+    rows = (
+        await session.execute(
+            text(
+                "SELECT DISTINCT ON (s.id) s.id, s.lat, s.lon, s.elevation_m, "
+                "o.t_c, o.p_hpa, o.rh_pct, o.ts "
+                "FROM stations s "
+                "JOIN observations o ON o.station_id = s.id "
+                "WHERE s.id != :sid AND o.ts BETWEEN :lo AND :hi "
+                "ORDER BY s.id, ABS(EXTRACT(EPOCH FROM (o.ts - :ts))) ASC"
+            ),
+            {"sid": station_id, "lo": lo_ts, "hi": hi_ts, "ts": target_ts},
+        )
+    ).mappings().all()
+
+    if not rows:
+        return []
+
+    neighbours: list[NeighbourResidual] = []
+    for r in rows:
+        nb_id = str(r["id"])
+        nb_lon = float(r["lon"])
+        hist_rows = (
+            await session.execute(
+                text(
+                    "SELECT ts, t_c, p_hpa, rh_pct FROM observations "
+                    "WHERE station_id = :sid AND ts < :ts "
+                    "ORDER BY ts DESC LIMIT 72"
+                ),
+                {"sid": nb_id, "ts": r["ts"]},
+            )
+        ).mappings().all()
+        if len(hist_rows) < 48:
+            continue
+        ts_list = [
+            hr["ts"].astimezone(UTC) if hr["ts"].tzinfo else hr["ts"].replace(tzinfo=UTC)
+            for hr in reversed(hist_rows)
+        ]
+        t_list = [float(hr["t_c"]) if hr["t_c"] is not None else float("nan") for hr in reversed(hist_rows)]
+        p_list = [float(hr["p_hpa"]) if hr["p_hpa"] is not None else float("nan") for hr in reversed(hist_rows)]
+        rh_list = [float(hr["rh_pct"]) if hr["rh_pct"] is not None else float("nan") for hr in reversed(hist_rows)]
+
+        res_map: dict[str, float] = {}
+        t_m = fit_harmonic_model(ts_list, t_list, nb_lon, min_scale=1.2)
+        p_m = fit_harmonic_model(ts_list, p_list, nb_lon, min_scale=1.0)
+        rh_m = fit_harmonic_model(ts_list, rh_list, nb_lon, min_scale=4.0)
+        obs_ts = r["ts"].astimezone(UTC) if r["ts"].tzinfo else r["ts"].replace(tzinfo=UTC)
+        if t_m is not None and r["t_c"] is not None:
+            res_map["t_c"] = float(r["t_c"]) - t_m.predict(obs_ts, nb_lon)
+        if p_m is not None and r["p_hpa"] is not None:
+            res_map["p_hpa"] = float(r["p_hpa"]) - p_m.predict(obs_ts, nb_lon)
+        if rh_m is not None and r["rh_pct"] is not None:
+            res_map["rh_pct"] = float(r["rh_pct"]) - rh_m.predict(obs_ts, nb_lon)
+        if res_map:
+            neighbours.append(
+                NeighbourResidual(
+                    station_id=nb_id,
+                    lat=float(r["lat"]),
+                    lon=nb_lon,
+                    elevation_m=float(r["elevation_m"]),
+                    residuals=res_map,
+                )
+            )
+    return neighbours
+
+
 def _fit_state_from_history(
     history: list[ObservationInput],
     lon: float,
@@ -145,11 +227,15 @@ def _fit_state_from_history(
     )
 
 
-async def _persist_verdict(
+async def _persist_verdict_and_side_effects(
     session: AsyncSession,
     verdict_json: dict[str, Any],
     raw_payload: dict[str, Any],
+    imputations: dict[str, ImputationEstimate],
     *,
+    station: StationContext,
+    history: list[ObservationInput],
+    harmonic_state: StationHarmonicState | None,
     is_anomaly: bool,
 ) -> tuple[str, str | None]:
     verdict_id = str(uuid4())
@@ -206,6 +292,77 @@ async def _persist_verdict(
                 },
             )
 
+    # Persist non-destructive imputations beside raw observations
+    obs_ts = datetime.fromisoformat(verdict_json["ts"])
+    for param, est in imputations.items():
+        await session.execute(
+            text(
+                "INSERT INTO imputations (id, station_id, ts, parameter, value, low, high, method) "
+                "VALUES (CAST(:id AS uuid), :sid, :ts, :param, :val, :low, :high, :method) "
+                "ON CONFLICT (station_id, ts, parameter) DO UPDATE SET "
+                "value = EXCLUDED.value, low = EXCLUDED.low, high = EXCLUDED.high, "
+                "method = EXCLUDED.method"
+            ),
+            {
+                "id": str(uuid4()),
+                "sid": verdict_json["station_id"],
+                "ts": obs_ts,
+                "param": param,
+                "val": est.value,
+                "low": est.low,
+                "high": est.high,
+                "method": est.method,
+            },
+        )
+
+    # Refresh daily sensor_health snapshot when harmonic baseline is fitted
+    if harmonic_state is not None and len(history) >= 48:
+        obs_day = obs_ts.date()
+        model_map = {
+            "t_c": (harmonic_state.t_model, [h.t_c for h in history]),
+            "p_hpa": (harmonic_state.p_model, [h.p_hpa for h in history]),
+            "rh_pct": (harmonic_state.rh_model, [h.rh_pct for h in history]),
+        }
+        for param, (model, vals) in model_map.items():
+            if model is None:
+                continue
+            res_list = [
+                float(v) - model.predict(h.ts, station.lon)
+                for h, v in zip(history, vals, strict=True)
+                if v is not None
+            ]
+            flags = [abs(r) > 3.0 * model.residual_scale for r in res_list]
+            health = evaluate_sensor_health(
+                station.station_id,
+                param,
+                res_list,
+                flags,
+                baseline_sigma=model.residual_scale,
+                cadence_s=station.cadence_s,
+            )
+            await session.execute(
+                text(
+                    "INSERT INTO sensor_health "
+                    "(id, station_id, parameter, day, score, drift_rate, "
+                    "days_to_oot_low, days_to_oot_high) "
+                    "VALUES (CAST(:id AS uuid), :sid, :param, :day, :score, :drift, :lo, :hi) "
+                    "ON CONFLICT (station_id, parameter, day) DO UPDATE SET "
+                    "score = EXCLUDED.score, drift_rate = EXCLUDED.drift_rate, "
+                    "days_to_oot_low = EXCLUDED.days_to_oot_low, "
+                    "days_to_oot_high = EXCLUDED.days_to_oot_high"
+                ),
+                {
+                    "id": str(uuid4()),
+                    "sid": station.station_id,
+                    "param": param,
+                    "day": obs_day,
+                    "score": health.score,
+                    "drift": health.drift_rate_per_day,
+                    "lo": health.days_to_oot_low,
+                    "hi": health.days_to_oot_high,
+                },
+            )
+
     alert_id: str | None = None
     if is_anomaly:
         alert_id = str(uuid4())
@@ -225,8 +382,11 @@ async def process_stream_message(
     session_factory: async_sessionmaker[AsyncSession],
     redis_client: Redis,
     settings: WorkerSettings,
+    *,
+    ae_model: AutoencoderModel | None = None,
+    l5_model: L5FusionModel | None = None,
 ) -> dict[str, Any] | None:
-    """Process a single Redis Stream observation event through L0–L2."""
+    """Process a single Redis Stream observation event through full L0–L5 cascade."""
     raw_payload = fields.get("payload")
     if not raw_payload:
         return None
@@ -248,18 +408,35 @@ async def process_stream_message(
             return None
 
         harmonic_state = _fit_state_from_history(history, station.lon)
-        verdict = evaluate_observation(
+        neighbours = await _load_neighbour_residuals(session, obs.station_id, obs.ts)
+        verdict, imputations = evaluate_with_imputations(
             obs,
             history,
             station,
             harmonic_state=harmonic_state,
-            model_version=MODEL_VERSION_PHASE3,
+            ae_model=ae_model,
+            neighbours=neighbours,
+            l5_model=l5_model,
+            model_version=MODEL_VERSION_PHASE4,
         )
         payload = verdict.to_json_dict()
-        verdict_id, alert_id = await _persist_verdict(
+        if imputations:
+            payload["corrected"] = {
+                p: {
+                    "value": est.value,
+                    "interval": [est.low, est.high],
+                    "method": est.method,
+                }
+                for p, est in imputations.items()
+            }
+        verdict_id, alert_id = await _persist_verdict_and_side_effects(
             session,
             payload,
             raw_data,
+            imputations,
+            station=station,
+            history=history,
+            harmonic_state=harmonic_state,
             is_anomaly=verdict.is_anomaly,
         )
         payload["verdict_id"] = verdict_id
@@ -281,14 +458,18 @@ async def _ensure_consumer_group(client: Redis, stream: str, group: str) -> None
 
 async def run_worker() -> None:
     settings = WorkerSettings()
+    ae_model = load_autoencoder_json(Path(settings.l3_model_path))
+    l5_model = load_l5_model_json(Path(settings.l5_model_path))
+
     engine: AsyncEngine = create_async_engine(settings.database_url, pool_pre_ping=True)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     client: Redis = Redis.from_url(settings.redis_url, decode_responses=True)
 
     _log(
         "INFO",
-        f"SkyGuard worker started layers={','.join(PIPELINE_LAYERS[:3])} "
-        f"stream={settings.redis_stream_obs} model={MODEL_VERSION_PHASE3}",
+        f"SkyGuard worker started layers={','.join(PIPELINE_LAYERS)} "
+        f"stream={settings.redis_stream_obs} model={MODEL_VERSION_PHASE4} "
+        f"l3_loaded={ae_model is not None} l5_loaded={l5_model is not None}",
     )
 
     try:
@@ -309,7 +490,12 @@ async def run_worker() -> None:
                         str_fields = {str(k): str(v) for k, v in dict(fields).items()}
                         try:
                             res = await process_stream_message(
-                                str_fields, session_factory, client, settings
+                                str_fields,
+                                session_factory,
+                                client,
+                                settings,
+                                ae_model=ae_model,
+                                l5_model=l5_model,
                             )
                             await client.xack(
                                 settings.redis_stream_obs, settings.consumer_group, msg_id

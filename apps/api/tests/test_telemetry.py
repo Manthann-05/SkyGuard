@@ -132,6 +132,24 @@ class _FakeTelemetryRepo:
     async def list_verdicts(self, **kwargs: Any) -> list[Verdict]:
         return [pair[1] for pair in await self.list_alerts()]
 
+    async def list_sensor_health(self, **kwargs: Any) -> list[Any]:
+        from datetime import date
+
+        from skyguard_api.models import SensorHealth
+
+        return [
+            SensorHealth(
+                id=uuid4(),
+                station_id="IND-DEL-SAFD",
+                parameter="t_c",
+                day=date(2024, 5, 29),
+                score=86.4,
+                drift_rate=0.102,
+                days_to_oot_low=18,
+                days_to_oot_high=26,
+            )
+        ]
+
 
 @pytest.fixture
 async def telemetry_client() -> AsyncIterator[
@@ -324,3 +342,8 @@ async def test_alerts_and_verdicts_contracts(
     verdicts = await ac.get("/api/v1/verdicts")
     assert verdicts.status_code == 200
     assert verdicts.json()[0]["severity_level"] == "critical"
+
+    health = await ac.get("/api/v1/health/sensors")
+    assert health.status_code == 200
+    assert health.json()[0]["score"] == 86.4
+    assert health.json()[0]["days_to_oot_low"] == 18

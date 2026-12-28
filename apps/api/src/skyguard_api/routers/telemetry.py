@@ -16,6 +16,7 @@ from skyguard_api.schemas.telemetry import (
     AlertItem,
     IngestResponse,
     ObservationIngestRequest,
+    SensorHealthItem,
     StationCreate,
     StationSeriesResponse,
     VerdictItem,
@@ -110,6 +111,15 @@ async def list_verdicts(
     limit: int = Query(default=100, ge=1, le=500),
 ) -> list[VerdictItem]:
     return await service.list_verdicts(station_id=station_id, limit=limit)
+
+
+@router.get("/health/sensors", response_model=list[SensorHealthItem])
+async def list_sensor_health(
+    service: TelemetryServiceDep,
+    station_id: str | None = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=1000),
+) -> list[SensorHealthItem]:
+    return await service.list_sensor_health(station_id=station_id, limit=limit)
 
 
 @router.websocket("/live")

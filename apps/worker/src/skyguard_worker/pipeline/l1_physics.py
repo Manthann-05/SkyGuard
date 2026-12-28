@@ -223,9 +223,9 @@ def run_l1_physics(
                 EvidenceRecord(layer="L1", code="FROZEN_RUN", value=p_run, parameter="p_hpa")
             )
         if rh_run >= steps_needed and obs.rh_pct is not None:
-            # Domain rule: RH pinned near 95–100% during monsoon saturation is NOT frozen
-            # if temperature and pressure are still showing real atmospheric movement.
-            is_saturated = obs.rh_pct >= 94.5
+            # Domain rule: RH pinned near 95–100% (monsoon saturation) OR near 5% (arid floor)
+            # is NOT a frozen sensor if temperature or pressure are still moving normally.
+            is_saturated = obs.rh_pct >= 94.5 or obs.rh_pct <= 6.0
             t_moving = (
                 t_run < max(2, steps_needed - 1)
                 and len(t_vals) >= 2
@@ -243,10 +243,15 @@ def run_l1_physics(
                 )
             )
             if is_saturated and (t_moving or p_moving):
+                code = (
+                    "MONSOON_RH_SATURATION_OK"
+                    if obs.rh_pct >= 94.5
+                    else "ARID_RH_FLOOR_OK"
+                )
                 evidence.append(
                     EvidenceRecord(
                         layer="L1",
-                        code="MONSOON_RH_SATURATION_OK",
+                        code=code,
                         value=round(obs.rh_pct, 1),
                         parameter="rh_pct",
                     )

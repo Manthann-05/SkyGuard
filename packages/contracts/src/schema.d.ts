@@ -158,6 +158,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health/sensors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sensor Health */
+        get: operations["list_sensor_health_api_v1_health_sensors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -286,6 +303,23 @@ export interface components {
          * @enum {string}
          */
         PressureType: "station" | "sea_level";
+        /** SensorHealthItem */
+        SensorHealthItem: {
+            /** Station Id */
+            station_id: string;
+            /** Parameter */
+            parameter: string;
+            /** Day */
+            day: string;
+            /** Score */
+            score: number;
+            /** Drift Rate */
+            drift_rate?: number | null;
+            /** Days To Oot Low */
+            days_to_oot_low?: number | null;
+            /** Days To Oot High */
+            days_to_oot_high?: number | null;
+        };
         /** SeriesPoint */
         SeriesPoint: {
             /**
@@ -716,6 +750,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerdictItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sensor_health_api_v1_health_sensors_get: {
+        parameters: {
+            query?: {
+                station_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SensorHealthItem"][];
                 };
             };
             /** @description Validation Error */

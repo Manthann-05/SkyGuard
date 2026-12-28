@@ -7,7 +7,15 @@ from sqlalchemy import desc, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from skyguard_api.models import Alert, Imputation, IngestEvent, Observation, Station, Verdict
+from skyguard_api.models import (
+    Alert,
+    Imputation,
+    IngestEvent,
+    Observation,
+    SensorHealth,
+    Station,
+    Verdict,
+)
 from skyguard_api.schemas.telemetry import ObservationIn, StationCreate
 
 
@@ -205,4 +213,19 @@ class TelemetryRepository:
         stmt = select(Verdict).order_by(desc(Verdict.ts), desc(Verdict.created_at)).limit(limit)
         if station_id is not None:
             stmt = stmt.where(Verdict.station_id == station_id)
+        return list((await self._session.execute(stmt)).scalars().all())
+
+    async def list_sensor_health(
+        self,
+        *,
+        station_id: str | None = None,
+        limit: int = 200,
+    ) -> list[SensorHealth]:
+        stmt = (
+            select(SensorHealth)
+            .order_by(SensorHealth.score, desc(SensorHealth.day))
+            .limit(limit)
+        )
+        if station_id is not None:
+            stmt = stmt.where(SensorHealth.station_id == station_id)
         return list((await self._session.execute(stmt)).scalars().all())

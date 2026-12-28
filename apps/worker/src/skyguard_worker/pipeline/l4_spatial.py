@@ -61,8 +61,8 @@ def run_l4_spatial(
     *,
     max_distance_km: float = 600.0,
     length_scale_km: float = 200.0,
-    z_fault_threshold: float = 3.0,
-    weather_coherence_threshold: float = 2.0,
+    z_fault_threshold: float = 4.0,
+    weather_coherence_threshold: float = 2.8,
 ) -> LayerResult:
     """Compare station residuals against nearby stations weighted by distance & elevation."""
     eligible: list[tuple[NeighbourResidual, float]] = []

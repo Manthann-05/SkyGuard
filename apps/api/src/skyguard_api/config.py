@@ -15,7 +15,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     api_key_pepper: str = "change-me-local-only"
     ask_station_enabled: bool = False
-    model_version: str = "2026.12.p3-l0l2"
+    model_version: str = "2026.12.p4-l0l5"
+    eval_report_path: str = "ml/artifacts/eval_phase4_report.json"
 
     @property
     def cors_origin_list(self) -> list[str]:

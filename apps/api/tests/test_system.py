@@ -44,12 +44,13 @@ async def test_healthz_returns_ok_and_request_id(client: AsyncClient) -> None:
     assert payload.service == "skyguard-api"
 
 
-async def test_current_model_reports_phase3_status(client: AsyncClient) -> None:
+async def test_current_model_reports_phase4_status(client: AsyncClient) -> None:
     resp = await client.get("/api/v1/models/current")
     assert resp.status_code == 200
     payload = ModelInfoResponse.model_validate(resp.json())
-    assert payload.status == "l0_l1_l2_active"
-    assert payload.metrics == {}
+    assert payload.phase == "phase-4-intelligence"
+    assert payload.status in {"l0_l5_active", "l0_l5_fallback"}
+    assert payload.cascade_layers == ["L0", "L1", "L2", "L3", "L4", "L5"]
     assert payload.parity_scope == ["L0", "L1", "L3"]
 
 

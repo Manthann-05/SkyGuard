@@ -11,6 +11,7 @@ from skyguard_api.schemas.telemetry import (
     AlertItem,
     IngestResponse,
     ObservationIn,
+    SensorHealthItem,
     SeriesPoint,
     StationCreate,
     StationSeriesResponse,
@@ -245,3 +246,23 @@ class TelemetryService:
     ) -> list[VerdictItem]:
         rows = await self._repo.list_verdicts(station_id=station_id, limit=limit)
         return [_verdict_to_item(v) for v in rows]
+
+    async def list_sensor_health(
+        self,
+        *,
+        station_id: str | None = None,
+        limit: int = 200,
+    ) -> list[SensorHealthItem]:
+        rows = await self._repo.list_sensor_health(station_id=station_id, limit=limit)
+        return [
+            SensorHealthItem(
+                station_id=r.station_id,
+                parameter=r.parameter,
+                day=r.day.isoformat(),
+                score=r.score,
+                drift_rate=r.drift_rate,
+                days_to_oot_low=r.days_to_oot_low,
+                days_to_oot_high=r.days_to_oot_high,
+            )
+            for r in rows
+        ]

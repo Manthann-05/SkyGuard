@@ -489,6 +489,71 @@
           }
         }
       }
+    },
+    "/api/v1/health/sensors": {
+      "get": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "List Sensor Health",
+        "operationId": "list_sensor_health_api_v1_health_sensors_get",
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SensorHealthItem"
+                  },
+                  "title": "Response List Sensor Health Api V1 Health Sensors Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -773,6 +838,69 @@
           "sea_level"
         ],
         "title": "PressureType"
+      },
+      "SensorHealthItem": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "parameter": {
+            "type": "string",
+            "title": "Parameter"
+          },
+          "day": {
+            "type": "string",
+            "title": "Day"
+          },
+          "score": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "drift_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drift Rate"
+          },
+          "days_to_oot_low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Oot Low"
+          },
+          "days_to_oot_high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Oot High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "parameter",
+          "day",
+          "score"
+        ],
+        "title": "SensorHealthItem"
       },
       "SeriesPoint": {
         "properties": {
