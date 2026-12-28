@@ -76,3 +76,55 @@ html[data-theme="night"] .bg-occluded {
 html[data-theme="night"] .bg-clear {
   background-color: #1e7f63;
 }
+
+html[data-theme="night"] [class*="text-ink"] {
+  color: #e9eef0;
+}
+
+html[data-theme="night"] .text-isobar {
+  color: #8abaff;
+}
+
+html[data-theme="night"] .text-warm-front {
+  color: #ff9188;
+}
+
+html[data-theme="night"] .text-occluded {
+  color: #c5a5ff;
+}
+
+html[data-theme="night"] .text-clear {
+  color: #72d4b5;
+}
+
+html[data-theme="night"] .bg-chart [class*="text-ink"] {
+  color: #0e2233;
+}
+
+html[data-theme="night"] .bg-chart .text-isobar {
+  color: #1f5aa6;
+}
+
+html[data-theme="night"] .bg-chart .text-warm-front {
+  color: #c8372d;
+}
+
+html[data-theme="night"] .bg-chart .text-occluded {
+  color: #6b3fa0;
+}
+
+html[data-theme="night"] .bg-chart .text-clear {
+  color: #1e7f63;
+}
+
+html[data-theme="night"] .border-ink {
+  border-color: #e9eef0;
+}
+
+html[data-theme="night"] .bg-chart.border-ink {
+  border-color: #0e2233;
+}
+
+html[data-theme="night"] .focus-visible\:outline-isobar:focus-visible {
+  outline-color: #8abaff;
+}
