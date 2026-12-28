@@ -212,7 +212,9 @@ def _build_cascade_cache(
         vals = g[["t_c", "p_hpa", "rh_pct"]].to_numpy(dtype=np.float64)
         ts_list = [pd.Timestamp(t) for t in g["ts"]]
         gt_list = g["ground_truth_class"].tolist()
-        ev_list = g["weather_event_id"].tolist() if "weather_event_id" in g.columns else [""] * len(g)
+        ev_list = (
+            g["weather_event_id"].tolist() if "weather_event_id" in g.columns else [""] * len(g)
+        )
 
         obs_cache: list[ObservationInput] = [
             ObservationInput(
@@ -254,7 +256,15 @@ def _build_cascade_cache(
                 l2 = LayerResult("L2", 0.0, "normal")
 
             # Construct L3 LayerResult using batched autoencoder error + noise ratio
-            l3 = LayerResult("L3", 0.0, "normal", details={"channel_errors": {"t_c": 0.0, "p_hpa": 0.0, "rh_pct": 0.0}, "noise_ratio": 0.0})
+            l3 = LayerResult(
+                "L3",
+                0.0,
+                "normal",
+                details={
+                    "channel_errors": {"t_c": 0.0, "p_hpa": 0.0, "rh_pct": 0.0},
+                    "noise_ratio": 0.0,
+                },
+            )
             if l0.suggested_class == "normal" and np.isfinite(tot_err_arr[i]):
                 ce_row = ch_err_arr[i]
                 te_val = float(tot_err_arr[i])
@@ -264,7 +274,9 @@ def _build_cascade_cache(
                 noise_params: list[str] = []
                 max_noise = 0.0
                 if i >= 10:
-                    for ch_idx, (c_name, sc) in enumerate(zip(CHANNEL_NAMES, noise_scales, strict=True)):
+                    for ch_idx, (c_name, sc) in enumerate(
+                        zip(CHANNEL_NAMES, noise_scales, strict=True)
+                    ):
                         seg = vals[i - 9 : i + 1, ch_idx]
                         if np.all(np.isfinite(seg)):
                             d2 = seg[2:] - 2.0 * seg[1:-1] + seg[:-2]
@@ -421,7 +433,7 @@ def _preds_from_layers(
         l3 = zero_l if mode in {"l0_l2", "no_l3"} else rec["L3"]
         l4 = zero_l if mode in {"l0_l2", "no_l4"} else rec["L4"]
 
-        # Note: pass exact same logic without short-circuiting so calibrated L5 scores L1 frozen vs saturation
+        # Keep L5 evaluation consistent for frozen faults and RH saturation.
         if (
             batch_l5_cls is not None
             and batch_l5_conf is not None
@@ -431,7 +443,11 @@ def _preds_from_layers(
             cls, p_anom = batch_l5_cls[i], batch_l5_conf[i]
         else:
             cls, conf, _params = fuse_l0_l4_deterministic(l0, l1, l2, l3, l4)
-            p_anom = conf if cls not in {"normal", "weather_event", "uncertain"} else max(0.01, 1.0 - conf)
+            p_anom = (
+                conf
+                if cls not in {"normal", "weather_event", "uncertain"}
+                else max(0.01, 1.0 - conf)
+            )
         pred_classes.append(cls)
         confs.append(p_anom)
 
@@ -583,7 +599,9 @@ def run_phase4_pipeline(
     comparison: dict[str, Any] = {
         "threshold_baseline_v1": {
             "test_temporal_2024": evaluate_predictions(temp_meta, thresh_preds, temp_events),
-            "test_spatial_held_out_2024": evaluate_predictions(spat_meta, thresh_preds, spat_events),
+            "test_spatial_held_out_2024": evaluate_predictions(
+                spat_meta, thresh_preds, spat_events
+            ),
         },
         "isolation_forest_v1": {
             "test_temporal_2024": evaluate_predictions(temp_meta, iso_preds, temp_events),

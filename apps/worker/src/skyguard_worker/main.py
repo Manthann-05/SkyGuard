@@ -88,14 +88,18 @@ async def _load_station_and_history(
     limit: int,
 ) -> tuple[StationContext | None, list[ObservationInput]]:
     st_row = (
-        await session.execute(
-            text(
-                "SELECT id, lat, lon, elevation_m, cadence_s, pressure_type "
-                "FROM stations WHERE id = :sid"
-            ),
-            {"sid": station_id},
+        (
+            await session.execute(
+                text(
+                    "SELECT id, lat, lon, elevation_m, cadence_s, pressure_type "
+                    "FROM stations WHERE id = :sid"
+                ),
+                {"sid": station_id},
+            )
         )
-    ).mappings().first()
+        .mappings()
+        .first()
+    )
     if st_row is None:
         return None, []
 
@@ -109,16 +113,20 @@ async def _load_station_and_history(
     )
 
     hist_rows = (
-        await session.execute(
-            text(
-                "SELECT station_id, ts, t_c, p_hpa, rh_pct, pressure_type, source, simulated "
-                "FROM observations "
-                "WHERE station_id = :sid AND ts < :ts "
-                "ORDER BY ts DESC LIMIT :lim"
-            ),
-            {"sid": station_id, "ts": before_ts, "lim": limit},
+        (
+            await session.execute(
+                text(
+                    "SELECT station_id, ts, t_c, p_hpa, rh_pct, pressure_type, source, simulated "
+                    "FROM observations "
+                    "WHERE station_id = :sid AND ts < :ts "
+                    "ORDER BY ts DESC LIMIT :lim"
+                ),
+                {"sid": station_id, "ts": before_ts, "lim": limit},
+            )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
 
     history = [
         ObservationInput(
@@ -146,18 +154,22 @@ async def _load_neighbour_residuals(
     lo_ts = target_ts - timedelta(hours=window_hours)
     hi_ts = target_ts + timedelta(hours=window_hours)
     rows = (
-        await session.execute(
-            text(
-                "SELECT DISTINCT ON (s.id) s.id, s.lat, s.lon, s.elevation_m, "
-                "o.t_c, o.p_hpa, o.rh_pct, o.ts "
-                "FROM stations s "
-                "JOIN observations o ON o.station_id = s.id "
-                "WHERE s.id != :sid AND o.ts BETWEEN :lo AND :hi "
-                "ORDER BY s.id, ABS(EXTRACT(EPOCH FROM (o.ts - :ts))) ASC"
-            ),
-            {"sid": station_id, "lo": lo_ts, "hi": hi_ts, "ts": target_ts},
+        (
+            await session.execute(
+                text(
+                    "SELECT DISTINCT ON (s.id) s.id, s.lat, s.lon, s.elevation_m, "
+                    "o.t_c, o.p_hpa, o.rh_pct, o.ts "
+                    "FROM stations s "
+                    "JOIN observations o ON o.station_id = s.id "
+                    "WHERE s.id != :sid AND o.ts BETWEEN :lo AND :hi "
+                    "ORDER BY s.id, ABS(EXTRACT(EPOCH FROM (o.ts - :ts))) ASC"
+                ),
+                {"sid": station_id, "lo": lo_ts, "hi": hi_ts, "ts": target_ts},
+            )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
 
     if not rows:
         return []
@@ -167,24 +179,37 @@ async def _load_neighbour_residuals(
         nb_id = str(r["id"])
         nb_lon = float(r["lon"])
         hist_rows = (
-            await session.execute(
-                text(
-                    "SELECT ts, t_c, p_hpa, rh_pct FROM observations "
-                    "WHERE station_id = :sid AND ts < :ts "
-                    "ORDER BY ts DESC LIMIT 72"
-                ),
-                {"sid": nb_id, "ts": r["ts"]},
+            (
+                await session.execute(
+                    text(
+                        "SELECT ts, t_c, p_hpa, rh_pct FROM observations "
+                        "WHERE station_id = :sid AND ts < :ts "
+                        "ORDER BY ts DESC LIMIT 72"
+                    ),
+                    {"sid": nb_id, "ts": r["ts"]},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         if len(hist_rows) < 48:
             continue
         ts_list = [
             hr["ts"].astimezone(UTC) if hr["ts"].tzinfo else hr["ts"].replace(tzinfo=UTC)
             for hr in reversed(hist_rows)
         ]
-        t_list = [float(hr["t_c"]) if hr["t_c"] is not None else float("nan") for hr in reversed(hist_rows)]
-        p_list = [float(hr["p_hpa"]) if hr["p_hpa"] is not None else float("nan") for hr in reversed(hist_rows)]
-        rh_list = [float(hr["rh_pct"]) if hr["rh_pct"] is not None else float("nan") for hr in reversed(hist_rows)]
+        t_list = [
+            float(hr["t_c"]) if hr["t_c"] is not None else float("nan")
+            for hr in reversed(hist_rows)
+        ]
+        p_list = [
+            float(hr["p_hpa"]) if hr["p_hpa"] is not None else float("nan")
+            for hr in reversed(hist_rows)
+        ]
+        rh_list = [
+            float(hr["rh_pct"]) if hr["rh_pct"] is not None else float("nan")
+            for hr in reversed(hist_rows)
+        ]
 
         res_map: dict[str, float] = {}
         t_m = fit_harmonic_model(ts_list, t_list, nb_lon, min_scale=1.2)

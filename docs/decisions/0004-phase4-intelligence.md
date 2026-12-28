@@ -20,7 +20,7 @@ Phase 4 completes the six-layer detection cascade (L3–L5), TreeSHAP explainabi
    - Uses robust median and `1.4826 * MAD` across available neighbours.
    - When 0 neighbours are online, lowers confidence and emits `uncertain` on ambiguous L2/L3 anomalies rather than forcing a fault verdict.
 4. **L5 Verdict Fusion (LightGBM + Isotonic + Split Conformal + TreeSHAP):**
-   - Trained strictly on 2023 train-station windows with an internal time-ordered calibration split for isotonic regression (`P(anomaly)`) and split conformal prediction (`alpha` quantile).
+   - Trained strictly on 2023 train-station windows with an internal time-ordered calibration split for isotonic regression (`P(anomaly)`) and split conformal prediction (nominal per-reading `alpha = 1/168`; serial correlation means this is not a weekly false-alarm guarantee).
    - Runtime worker evaluates exported LightGBM `dump_model()` JSON trees with a pure-Python tree walker (`exact` floating-point match, zero C/OpenMP runtime requirement in Docker) and falls back cleanly to deterministic L0–L4 fusion if model artifacts are absent.
    - Offline evaluation computes exact `shap.TreeExplainer` attributions and saves feature importances + per-verdict SHAP explanations.
 5. **Sensor Health & CUSUM Drift:**

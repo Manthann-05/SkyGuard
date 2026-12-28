@@ -1,6 +1,7 @@
 """L5 LightGBM verdict fusion trainer with isotonic calibration, conformal gate & TreeSHAP."""
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,9 +15,7 @@ from sklearn.isotonic import IsotonicRegression
 from skyguard_worker.pipeline.l5_verdict import L5_CLASSES, L5_FEATURE_NAMES
 
 CLASS_TO_IDX: dict[str, int] = {c: i for i, c in enumerate(L5_CLASSES)}
-_ANOM_INDICES = [
-    i for i, c in enumerate(L5_CLASSES) if c not in {"normal", "weather_event"}
-]
+_ANOM_INDICES = [i for i, c in enumerate(L5_CLASSES) if c not in {"normal", "weather_event"}]
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,9 +53,9 @@ def train_l5_fusion(
     y_cal: NDArray[np.int64],
     *,
     seed: int = 2026073,
-    conformal_alpha: float = 0.08,
+    conformal_alpha: float = 1.0 / 168.0,
 ) -> tuple[lgb.LGBMClassifier, IsotonicRegression, TrainedL5Artifact]:
-    """Train multiclass LightGBM fusion model + isotonic calibration + conformal threshold."""
+    """Train calibrated L5 with a nominal per-reading false-positive budget."""
     clf = lgb.LGBMClassifier(
         objective="multiclass",
         num_class=len(L5_CLASSES),
@@ -78,9 +77,7 @@ def train_l5_fusion(
     cal_probs = np.asarray(clf.predict_proba(x_cal), dtype=np.float64)
     # Handle any missing class column defensively
     present_classes = list(clf.classes_)
-    anom_cols = [
-        idx for idx, cls_id in enumerate(present_classes) if int(cls_id) in _ANOM_INDICES
-    ]
+    anom_cols = [idx for idx, cls_id in enumerate(present_classes) if int(cls_id) in _ANOM_INDICES]
     raw_anom_p = cal_probs[:, anom_cols].sum(axis=1) if anom_cols else np.zeros(len(x_cal))
     y_cal_bin = np.isin(y_cal, _ANOM_INDICES).astype(np.float64)
 
@@ -92,8 +89,11 @@ def train_l5_fusion(
     # so false alarm rate on clean/weather calibration samples stays bounded.
     non_anom_scores = cal_anom_p[y_cal_bin == 0.0]
     if len(non_anom_scores) >= 20:
-        conf_threshold = float(np.quantile(non_anom_scores, max(0.5, 1.0 - conformal_alpha)))
-        conf_threshold = min(0.85, max(0.45, conf_threshold))
+        rank = min(
+            len(non_anom_scores),
+            math.ceil((len(non_anom_scores) + 1) * (1.0 - conformal_alpha)),
+        )
+        conf_threshold = float(np.partition(non_anom_scores, rank - 1)[rank - 1])
     else:
         conf_threshold = 0.55
 
@@ -110,14 +110,21 @@ def train_l5_fusion(
         mean_abs = arr.mean(axis=(0, 2)) if arr.ndim == 3 else arr.mean(axis=0)
 
     shap_importance = {
-        L5_FEATURE_NAMES[i]: round(float(mean_abs[i]), 5)
-        for i in range(len(L5_FEATURE_NAMES))
+        L5_FEATURE_NAMES[i]: round(float(mean_abs[i]), 5) for i in range(len(L5_FEATURE_NAMES))
     }
 
     # Export clean dump_model JSON (keep compact)
     dump = clf.booster_.dump_model()
-    iso_x = [round(float(v), 6) for v in iso.X_thresholds_] if hasattr(iso, "X_thresholds_") else [0.0, 1.0]
-    iso_y = [round(float(v), 6) for v in iso.y_thresholds_] if hasattr(iso, "y_thresholds_") else [0.0, 1.0]
+    iso_x = (
+        [round(float(v), 6) for v in iso.X_thresholds_]
+        if hasattr(iso, "X_thresholds_")
+        else [0.0, 1.0]
+    )
+    iso_y = (
+        [round(float(v), 6) for v in iso.y_thresholds_]
+        if hasattr(iso, "y_thresholds_")
+        else [0.0, 1.0]
+    )
 
     artifact = TrainedL5Artifact(
         booster_dump=dump,
