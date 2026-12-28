@@ -87,7 +87,7 @@ export function LiveFeedStrip() {
             Last frame (IST): {lastReceivedAt}
           </span>
         ) : (
-          <span className="text-xs text-ink/75">Waiting for live verdict frame…</span>
+          <span className="text-xs text-ink/75">Waiting for live verdict frame...</span>
         )}
       </div>
       {lastEvent ? (

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LiveFeedStrip } from "@/components/LiveFeedStrip";
 import { Button } from "@/components/ui/Button";
 
@@ -59,16 +60,19 @@ export default function HomePage() {
     <main className="mx-auto max-w-5xl px-6 py-16">
       <header className="border-b-2 border-ink pb-8">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-isobar">
-          Phase 1 Skeleton · SIH 2026 PS 26073 · MoES / IMD
+          SIH 2026 PS 26073 · MoES / IMD
         </p>
         <h1 className="display-wdth text-5xl font-bold leading-[0.98] tracking-tight sm:text-7xl">
           SkyGuard
         </h1>
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink/90">
           Trust layer for Automatic Weather Stations across Temperature (°C), Atmospheric Pressure
-          (hPa), and Relative Humidity (%). No fabricated metrics — detection layers, evaluation
-          benchmarks, and the 3D synoptic story arrive in Phases 2–7.
+          (hPa), and Relative Humidity (%). Inspect live verdicts, station history, and reported
+          sensor health in the operations console.
         </p>
+        <Link href="/console" className="mt-6 inline-flex">
+          <Button variant="primary">Open network console</Button>
+        </Link>
       </header>
 
       <section className="mt-10" aria-labelledby="tokens-heading">
@@ -104,11 +108,11 @@ export default function HomePage() {
 
       <section className="mt-10 border-t-2 border-ink pt-6" aria-labelledby="units-heading">
         <h2 id="units-heading" className="text-sm font-semibold uppercase tracking-[0.14em]">
-          Phase 3 Live Verdict Feed (L0–L2)
+          Live Verdict Feed (L0–L5)
         </h2>
         <p className="tabular-nums mt-2 text-sm text-ink/85">
-          Reference input units only: T (°C) · P (hPa) · RH (%). Placeholder specimen — live API
-          health at <code>/api/v1/healthz</code>.
+          Reference input units: T (°C) · P (hPa) · RH (%). The stream displays finalized API
+          verdicts and labels simulated readings.
         </p>
         <LiveFeedStrip />
       </section>
