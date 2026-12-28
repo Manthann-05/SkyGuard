@@ -55,4 +55,24 @@ body {
 html[data-theme="night"] {
   --color-chart: #0e2233;
   --color-ink: #e9eef0;
+  --color-isobar: #8abaff;
+  --color-warm-front: #ff9188;
+  --color-occluded: #c5a5ff;
+  --color-clear: #72d4b5;
+}
+
+html[data-theme="night"] .bg-isobar {
+  background-color: #1f5aa6;
+}
+
+html[data-theme="night"] .bg-warm-front {
+  background-color: #c8372d;
+}
+
+html[data-theme="night"] .bg-occluded {
+  background-color: #6b3fa0;
+}
+
+html[data-theme="night"] .bg-clear {
+  background-color: #1e7f63;
 }
