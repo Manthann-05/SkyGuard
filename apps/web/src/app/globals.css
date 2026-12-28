@@ -97,7 +97,27 @@ html[data-theme="night"] .text-clear {
   color: #72d4b5;
 }
 
+html[data-theme="night"] .border-isobar {
+  border-color: #8abaff;
+}
+
+html[data-theme="night"] .border-warm-front {
+  border-color: #ff9188;
+}
+
+html[data-theme="night"] .border-occluded {
+  border-color: #c5a5ff;
+}
+
+html[data-theme="night"] .border-clear {
+  border-color: #72d4b5;
+}
+
 html[data-theme="night"] .bg-chart [class*="text-ink"] {
+  color: #0e2233;
+}
+
+html[data-theme="night"] .bg-chart .hover\:text-ink:hover {
   color: #0e2233;
 }
 
@@ -117,12 +137,40 @@ html[data-theme="night"] .bg-chart .text-clear {
   color: #1e7f63;
 }
 
+html[data-theme="night"] .bg-chart .border-isobar {
+  border-color: #1f5aa6;
+}
+
+html[data-theme="night"] .bg-chart .border-warm-front {
+  border-color: #c8372d;
+}
+
+html[data-theme="night"] .bg-chart .border-occluded {
+  border-color: #6b3fa0;
+}
+
+html[data-theme="night"] .bg-chart .border-clear {
+  border-color: #1e7f63;
+}
+
 html[data-theme="night"] .border-ink {
   border-color: #e9eef0;
 }
 
 html[data-theme="night"] .bg-chart.border-ink {
   border-color: #0e2233;
+}
+
+html[data-theme="night"] .bg-chart .border-ink {
+  border-color: #0e2233;
+}
+
+html[data-theme="night"] .hover\:text-ink:hover {
+  color: #e9eef0;
+}
+
+html[data-theme="night"] .hover\:border-ink:hover {
+  border-color: #e9eef0;
 }
 
 html[data-theme="night"] .focus-visible\:outline-isobar:focus-visible {
