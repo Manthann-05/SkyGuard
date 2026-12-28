@@ -307,16 +307,8 @@ function humanize(value: string): string {
 
 function getMetricF1(metrics: Record<string, unknown>, split: string): number | undefined {
   const splitMetrics = metrics[split];
-  if (
-    typeof splitMetrics !== "object" ||
-    splitMetrics === null ||
-    !("event_metrics" in splitMetrics)
-  ) {
+  if (typeof splitMetrics !== "object" || splitMetrics === null || !("f1" in splitMetrics)) {
     return undefined;
   }
-  const eventMetrics = splitMetrics.event_metrics;
-  if (typeof eventMetrics !== "object" || eventMetrics === null || !("f1" in eventMetrics)) {
-    return undefined;
-  }
-  return typeof eventMetrics.f1 === "number" ? eventMetrics.f1 : undefined;
+  return typeof splitMetrics.f1 === "number" ? splitMetrics.f1 : undefined;
 }
