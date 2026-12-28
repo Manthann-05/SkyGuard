@@ -51,3 +51,8 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+html[data-theme="night"] {
+  --color-chart: #0e2233;
+  --color-ink: #e9eef0;
+}
