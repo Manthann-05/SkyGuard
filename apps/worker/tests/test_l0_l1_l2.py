@@ -144,5 +144,5 @@ def test_evaluate_observation_verdict_contract_and_cold_start() -> None:
     assert payload["class"] == "normal"
     assert payload["simulated"] is True
     assert payload["confidence"] == 0.65
-    assert set(payload["layer_scores"].keys()) == {"L0", "L1", "L2"}
+    assert set(payload["layer_scores"].keys()) == {"L0", "L1", "L2", "L3", "L4", "L5"}
     assert isinstance(payload["explanation"], str) and len(payload["explanation"]) > 10
