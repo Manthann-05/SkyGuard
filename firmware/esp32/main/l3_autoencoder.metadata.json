@@ -1,0 +1,39 @@
+{
+  "version": "l3-conv1d-ae-v1",
+  "source_sha256": "8c4b6956fd936e479d7bde4a787230fffe5ff0aede603d984b01819845b93172",
+  "data_mode": "simulated",
+  "input_domain": "normalized",
+  "input_shape": [
+    1,
+    24,
+    3
+  ],
+  "channel_order": [
+    "t_c",
+    "p_hpa",
+    "rh_pct"
+  ],
+  "means": [
+    24.21701431274414,
+    954.364013671875,
+    60.516075134277344
+  ],
+  "stds": [
+    9.35572338104248,
+    87.65824127197266,
+    21.255455017089844
+  ],
+  "err_threshold": 0.35,
+  "channel_thresholds": [
+    0.44999998807907104,
+    0.44999998807907104,
+    0.44999998807907104
+  ],
+  "input_scale": 0.034732572734355927,
+  "input_zero_point": -5,
+  "output_scale": 0.0293319970369339,
+  "output_zero_point": 9,
+  "quantization": "int8_full_integer",
+  "model_size_bytes": 6768,
+  "calibration": "seeded simulated diurnal profiles, Fault Lab scenarios, and stress windows"
+}
