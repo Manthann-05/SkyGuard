@@ -25,8 +25,10 @@ htmlcov/
 # Data / ML artifacts
 ml/data/raw/
 ml/data/processed/
-ml/artifacts/
+ml/artifacts/*
+!ml/artifacts/l3_autoencoder.json
 mlruns/
+apps/web/public/onnxruntime/
 
 # OS / Editor
 .DS_Store

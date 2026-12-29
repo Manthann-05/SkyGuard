@@ -7,7 +7,9 @@ Phase 2–4 home for:
 - `eval/` — Event-level F1, false-alarm suite, baselines, and ablations
 - `onnx_export.py` — validate and export the trained L3 JSON artifact for browser inference
 
-Export the current L3 model into the web app's public model assets with:
+The small L3 source weights and thresholds are tracked at
+`artifacts/l3_autoencoder.json` so the export is reproducible from a clean clone.
+Export them into the web app's public model assets with:
 
 ```powershell
 uv run --package skyguard-ml python -m skyguard_ml.onnx_export
