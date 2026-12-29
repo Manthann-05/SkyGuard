@@ -31,6 +31,76 @@ body {
   font-variation-settings: "wdth" 115;
 }
 
+.isobar-orbit svg {
+  overflow: visible;
+}
+
+.isobar-orbit path {
+  stroke: #1f5aa6;
+  stroke-width: 1.5;
+  opacity: 0.35;
+}
+
+@keyframes skyguard-parallax-back {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 5rem;
+  }
+}
+
+@keyframes skyguard-parallax-front {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 -2rem;
+  }
+}
+
+@keyframes skyguard-kinetic-width {
+  from {
+    font-variation-settings: "wdth" 95;
+  }
+  to {
+    font-variation-settings: "wdth" 125;
+  }
+}
+
+@keyframes skyguard-isobar-flow {
+  to {
+    stroke-dashoffset: -44;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .parallax-layer-back {
+    animation: skyguard-parallax-back linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .parallax-layer-front {
+    animation: skyguard-parallax-front linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+}
+
+@supports (animation-timeline: scroll(root block)) {
+  .kinetic-heading {
+    animation: skyguard-kinetic-width linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 45vh;
+  }
+
+  .isobar-orbit path {
+    stroke-dasharray: 8 14;
+    animation: skyguard-isobar-flow 5s linear infinite;
+  }
+}
+
 /* Tactile offset shadow button utility (no blur, no gradient) */
 .sg-btn-shadow {
   box-shadow: 3px 3px 0 0 #0e2233;
@@ -49,6 +119,20 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .parallax-layer-back,
+    .parallax-layer-front,
+    .kinetic-heading,
+    .isobar-orbit path {
+      animation: none !important;
+      translate: none !important;
+    }
+
+    .isobar-orbit path {
+      stroke-dasharray: none;
+    }
   }
 }
 
