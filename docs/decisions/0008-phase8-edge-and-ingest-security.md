@@ -24,3 +24,6 @@ edge model are based on simulated data.
    demo-grade, and operational weather decisions remain gated on real-data validation.
 5. Treat ESP-IDF compilation and board measurements as separate acceptance checks; do not claim
    either until the selected board and toolchain are available and the measurements are recorded.
+6. Require one observation per hour for the current 24-sample L3 model. Keep the firmware cadence
+   fixed at 3600 seconds until variable-cadence resampling is implemented and parity-tested; L3
+   remains not ready until it has 23 prior hourly observations plus the current one.
