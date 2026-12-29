@@ -5,4 +5,14 @@ Phase 2–4 home for:
 - `inject/` — Seeded fault generator (`spike`, `frozen`, `drift`, `step_bias`, `noise_burst`, communication)
 - `train/` — Harmonic baseline, LightGBM lag/verdict models, 1D convolutional autoencoder
 - `eval/` — Event-level F1, false-alarm suite, baselines, and ablations
-- `export/` — ONNX and int8 TFLite Micro exporters
+- `onnx_export.py` — validate and export the trained L3 JSON artifact for browser inference
+
+Export the current L3 model into the web app's public model assets with:
+
+```powershell
+uv run --package skyguard-ml python -m skyguard_ml.onnx_export
+```
+
+The export writes the ONNX graph and a metadata sidecar under
+`apps/web/public/models/`. The source model and evaluation data are simulated;
+the browser demo labels them accordingly.
