@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import sys
 import time
 from datetime import UTC, datetime, timedelta
@@ -15,6 +16,12 @@ STATION_ID = "IND-DEMO-P3"
 
 
 async def verify_spike_latency() -> None:
+    api_key = os.getenv("SKYGUARD_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "Set SKYGUARD_API_KEY to an active station ingest key for IND-DEMO-P3."
+        )
+    ingest_headers = {"X-API-Key": api_key}
     now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
     async with httpx.AsyncClient(timeout=15.0) as client:
         # 1. Idempotently register demo station
@@ -37,6 +44,7 @@ async def verify_spike_latency() -> None:
         prev_ts = (now - timedelta(hours=1)).isoformat()
         seed = await client.post(
             f"{API_BASE}/observations",
+            headers=ingest_headers,
             json={
                 "observations": [
                     {
@@ -62,6 +70,7 @@ async def verify_spike_latency() -> None:
             t0 = time.perf_counter()
             resp = await client.post(
                 f"{API_BASE}/observations",
+                headers=ingest_headers,
                 json={
                     "observations": [
                         {
@@ -109,6 +118,7 @@ async def verify_spike_latency() -> None:
             # 4. Re-send the exact same reading to verify immutability & duplicate quarantine
             dup = await client.post(
                 f"{API_BASE}/observations",
+                headers=ingest_headers,
                 json={
                     "observations": [
                         {

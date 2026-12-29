@@ -325,7 +325,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "StationIngestKey": []
+          }
+        ]
       }
     },
     "/api/v1/alerts": {
@@ -1337,6 +1342,13 @@
           "created_at"
         ],
         "title": "VerdictItem"
+      }
+    },
+    "securitySchemes": {
+      "StationIngestKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
       }
     }
   }
