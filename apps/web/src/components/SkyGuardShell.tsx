@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { href: "/console", label: "Console" },
   { href: "/health", label: "Sensor health" },
   { href: "/lab", label: "Fault Lab" },
+  { href: "/replay", label: "Replay" },
 ];
 
 export function SkyGuardShell({ children }: { children: ReactNode }) {
