@@ -69,3 +69,59 @@ async def test_load_test_sends_simulated_station_scoped_ingest() -> None:
     assert observation["station_id"] == "LOAD-1"
     assert observation["simulated"] is True
     assert observation["source"] == "phase8_load_test"
+
+
+@pytest.mark.asyncio
+async def test_load_test_measures_ingest_to_verdict_latency() -> None:
+    observation_ts = ""
+
+    async def respond(request: httpx.Request) -> httpx.Response:
+        nonlocal observation_ts
+        if request.url.path.endswith("/observations"):
+            payload = json.loads(request.content)
+            observation_ts = payload["observations"][0]["ts"]
+            return httpx.Response(202)
+        return httpx.Response(
+            200,
+            json=[{"station_id": "LOAD-2", "ts": observation_ts}],
+        )
+
+    summary = await run_load_test(
+        "http://127.0.0.1:8000/api/v1",
+        [StationCredential("LOAD-2", "station-secret", 120.0)],
+        duration_seconds=0,
+        concurrency=1,
+        measure_verdict_latency=True,
+        verdict_timeout_seconds=0.1,
+        poll_interval_seconds=0.01,
+        transport=httpx.MockTransport(respond),
+    )
+
+    assert summary.accepted_requests == 1
+    assert summary.p95_verdict_latency_ms is not None
+    assert summary.accepted_without_verdict == 0
+    assert summary.verdict_poll_error_counts == {}
+
+
+@pytest.mark.asyncio
+async def test_load_test_reports_accepted_ingest_without_a_verdict() -> None:
+    async def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/observations"):
+            return httpx.Response(202)
+        return httpx.Response(200, json=[])
+
+    summary = await run_load_test(
+        "http://127.0.0.1:8000/api/v1",
+        [StationCredential("LOAD-3", "station-secret")],
+        duration_seconds=0,
+        concurrency=1,
+        measure_verdict_latency=True,
+        verdict_timeout_seconds=0.01,
+        poll_interval_seconds=0.005,
+        transport=httpx.MockTransport(respond),
+    )
+
+    assert summary.accepted_requests == 1
+    assert summary.p95_verdict_latency_ms is None
+    assert summary.accepted_without_verdict == 1
+    assert summary.verdict_poll_error_counts["timeout"] == 1

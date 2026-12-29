@@ -80,3 +80,9 @@ For 5,000 readings/minute, provide 5,000 registered test stations and keys. HTTP
 require `--allow-remote`; never aim this write test at production. The command reports measured
 HTTP-202 acceptance, failures, request-rate and p95 request latency. No scale or latency target is
 claimed until it is run against a provisioned deployment and its output is retained.
+
+To measure client-observed ingest-to-verdict latency at the PRD's 500-station target, add
+`--measure-verdict-latency`. The runner polls the latest verdict for each station until the matching
+observation timestamp appears or `--verdict-timeout-seconds` expires; the p95 includes up to one
+poll interval of observation delay. Run this only with the API and worker active in a dedicated test
+environment.

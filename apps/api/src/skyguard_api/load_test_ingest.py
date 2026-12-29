@@ -34,8 +34,11 @@ class LoadSummary:
     elapsed_seconds: float
     requests_per_second: float
     p95_latency_ms: float | None
+    p95_verdict_latency_ms: float | None
+    accepted_without_verdict: int
     status_counts: dict[str, int]
     request_error_counts: dict[str, int]
+    verdict_poll_error_counts: dict[str, int]
 
 
 def load_credentials(path: Path) -> list[StationCredential]:
@@ -107,12 +110,35 @@ def _percentile_95(values: list[float]) -> float | None:
     return ordered[index]
 
 
+def _contains_verdict(payload: object, station_id: str, expected_ts: datetime) -> bool:
+    if not isinstance(payload, list):
+        return False
+    for row in payload:
+        if not isinstance(row, dict) or row.get("station_id") != station_id:
+            continue
+        value = row.get("ts")
+        if not isinstance(value, str):
+            continue
+        try:
+            verdict_ts = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if verdict_ts.tzinfo is None or verdict_ts.utcoffset() is None:
+            continue
+        if verdict_ts == expected_ts:
+            return True
+    return False
+
+
 async def run_load_test(
     base_url: str,
     credentials: list[StationCredential],
     *,
     duration_seconds: float = 60.0,
     concurrency: int = 100,
+    measure_verdict_latency: bool = False,
+    verdict_timeout_seconds: float = 10.0,
+    poll_interval_seconds: float = 0.1,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> LoadSummary:
     if not credentials or len(credentials) > _MAX_STATIONS:
@@ -121,12 +147,18 @@ async def run_load_test(
         raise ValueError("Duration must be between 0 and 3600 seconds.")
     if concurrency < 1 or concurrency > 1000:
         raise ValueError("Concurrency must be between 1 and 1000.")
+    if verdict_timeout_seconds <= 0 or verdict_timeout_seconds > 300:
+        raise ValueError("Verdict timeout must be between 0 and 300 seconds.")
+    if poll_interval_seconds <= 0 or poll_interval_seconds > 10:
+        raise ValueError("Verdict polling interval must be between 0 and 10 seconds.")
 
     url = base_url.rstrip("/") + "/"
     semaphore = asyncio.Semaphore(concurrency)
     latencies_ms: list[float] = []
+    verdict_latencies_ms: list[float] = []
     status_counts: Counter[str] = Counter()
     request_error_counts: Counter[str] = Counter()
+    verdict_poll_error_counts: Counter[str] = Counter()
     start = time.perf_counter()
     limits = httpx.Limits(
         max_connections=concurrency,
@@ -143,7 +175,8 @@ async def run_load_test(
         async def send_one(index: int, station: StationCredential) -> None:
             scheduled_at = start + duration_seconds * index / len(credentials)
             await asyncio.sleep(max(0.0, scheduled_at - time.perf_counter()))
-            timestamp = datetime.now(UTC).isoformat()
+            observation_ts = datetime.now(UTC)
+            timestamp = observation_ts.isoformat()
             payload = {
                 "observations": [
                     {
@@ -159,22 +192,62 @@ async def run_load_test(
                     }
                 ]
             }
-            async with semaphore:
-                request_start = time.perf_counter()
-                try:
+            try:
+                async with semaphore:
+                    request_start = time.perf_counter()
                     response = await client.post(
                         "observations",
                         json=payload,
                         headers={"X-API-Key": station.api_key},
                     )
-                except httpx.RequestError as exc:
-                    elapsed_ms = (time.perf_counter() - request_start) * 1000.0
-                    latencies_ms.append(elapsed_ms)
-                    request_error_counts[type(exc).__name__] += 1
-                else:
-                    elapsed_ms = (time.perf_counter() - request_start) * 1000.0
-                    latencies_ms.append(elapsed_ms)
-                    status_counts[str(response.status_code)] += 1
+            except httpx.RequestError as exc:
+                elapsed_ms = (time.perf_counter() - request_start) * 1000.0
+                latencies_ms.append(elapsed_ms)
+                request_error_counts[type(exc).__name__] += 1
+                return
+            elapsed_ms = (time.perf_counter() - request_start) * 1000.0
+            latencies_ms.append(elapsed_ms)
+            status_counts[str(response.status_code)] += 1
+            if response.status_code == 202 and measure_verdict_latency:
+                deadline = time.perf_counter() + verdict_timeout_seconds
+                verdict_latency_ms: float | None = None
+                while True:
+                    async with semaphore:
+                        try:
+                            verdict_response = await client.get(
+                                "verdicts",
+                                params={"station_id": station.station_id, "limit": 1},
+                            )
+                        except httpx.RequestError as exc:
+                            verdict_poll_error_counts[type(exc).__name__] += 1
+                        else:
+                            if verdict_response.status_code == 200:
+                                try:
+                                    verdict_payload: object = verdict_response.json()
+                                except ValueError:
+                                    verdict_poll_error_counts["invalid_json"] += 1
+                                else:
+                                    if _contains_verdict(
+                                        verdict_payload,
+                                        station.station_id,
+                                        observation_ts,
+                                    ):
+                                        verdict_latency_ms = (
+                                            time.perf_counter() - request_start
+                                        ) * 1000.0
+                            else:
+                                verdict_poll_error_counts[
+                                    f"HTTP_{verdict_response.status_code}"
+                                ] += 1
+                    if verdict_latency_ms is not None:
+                        verdict_latencies_ms.append(verdict_latency_ms)
+                        break
+                    remaining = deadline - time.perf_counter()
+                    if remaining <= 0:
+                        break
+                    await asyncio.sleep(min(poll_interval_seconds, remaining))
+                if verdict_latency_ms is None:
+                    verdict_poll_error_counts["timeout"] += 1
 
         await asyncio.gather(
             *(send_one(index, station) for index, station in enumerate(credentials))
@@ -185,6 +258,7 @@ async def run_load_test(
     accepted = status_counts.get("202", 0)
     failed = attempted - accepted
     p95_latency_ms = _percentile_95(latencies_ms)
+    p95_verdict_latency_ms = _percentile_95(verdict_latencies_ms)
     return LoadSummary(
         simulated=True,
         target_station_readings_per_minute=attempted,
@@ -194,8 +268,13 @@ async def run_load_test(
         elapsed_seconds=round(elapsed_seconds, 3),
         requests_per_second=round(accepted / elapsed_seconds, 2) if elapsed_seconds else 0.0,
         p95_latency_ms=round(p95_latency_ms, 2) if p95_latency_ms is not None else None,
+        p95_verdict_latency_ms=round(p95_verdict_latency_ms, 2)
+        if p95_verdict_latency_ms is not None
+        else None,
+        accepted_without_verdict=status_counts.get("202", 0) - len(verdict_latencies_ms),
         status_counts=dict(status_counts),
         request_error_counts=dict(request_error_counts),
+        verdict_poll_error_counts=dict(verdict_poll_error_counts),
     )
 
 
@@ -210,6 +289,8 @@ async def _run(args: argparse.Namespace) -> None:
         credentials[:station_count],
         duration_seconds=args.duration_seconds,
         concurrency=args.concurrency,
+        measure_verdict_latency=args.measure_verdict_latency,
+        verdict_timeout_seconds=args.verdict_timeout_seconds,
     )
     print(json.dumps(asdict(summary), indent=2, sort_keys=True))
 
@@ -226,6 +307,12 @@ def main() -> None:
     parser.add_argument("--station-count", type=int)
     parser.add_argument("--duration-seconds", type=float, default=60.0)
     parser.add_argument("--concurrency", type=int, default=100)
+    parser.add_argument(
+        "--measure-verdict-latency",
+        action="store_true",
+        help="Also poll verdicts to measure ingest-to-verdict latency.",
+    )
+    parser.add_argument("--verdict-timeout-seconds", type=float, default=10.0)
     parser.add_argument(
         "--allow-remote",
         action="store_true",
