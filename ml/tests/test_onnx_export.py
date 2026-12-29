@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import onnx
+import pytest
 from onnx.reference import ReferenceEvaluator
 
 from skyguard_ml.onnx_export import export_l3_onnx
@@ -65,3 +66,18 @@ def test_exported_onnx_matches_numpy_autoencoder(tmp_path: Path) -> None:
     metadata = json.loads(output.with_suffix(".metadata.json").read_text(encoding="utf-8"))
     assert metadata["data_mode"] == "simulated"
     assert metadata["channel_order"] == ["t_c", "p_hpa", "rh_pct"]
+
+
+def test_export_rejects_malformed_layer_weights(tmp_path: Path) -> None:
+    artifact = json.loads(_MODEL_PATH.read_text(encoding="utf-8"))
+    artifact["conv1"]["weight"] = [[[1.0]]]
+    source = tmp_path / "invalid_model.json"
+    source.write_text(json.dumps(artifact), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="conv1.weight"):
+        export_l3_onnx(source, tmp_path / "invalid.onnx")
+
+
+def test_export_reports_missing_source_artifact(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="L3 model artifact not found"):
+        export_l3_onnx(tmp_path / "missing.json", tmp_path / "missing.onnx")
