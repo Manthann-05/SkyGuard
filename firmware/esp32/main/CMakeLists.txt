@@ -1,0 +1,25 @@
+idf_component_register(
+    SRCS
+        "app_main.cpp"
+        "bme280.cpp"
+        "edge_pipeline.cpp"
+        "model_inference.cpp"
+        "queue_store.cpp"
+    INCLUDE_DIRS "."
+    EMBED_FILES
+        "l3_autoencoder.tflite"
+        "l3_autoencoder.metadata.json"
+    REQUIRES
+        esp_driver_gpio
+        esp_driver_i2c
+        esp_event
+        esp_http_client
+        esp_netif
+        esp_spiffs
+        esp-tflite-micro
+        esp_timer
+        esp_wifi
+        json
+        mbedtls
+        nvs_flash
+)

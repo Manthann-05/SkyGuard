@@ -1,0 +1,66 @@
+menu "SkyGuard Edge"
+
+config SKYGUARD_WIFI_SSID
+    string "Wi-Fi SSID"
+    default ""
+
+config SKYGUARD_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config SKYGUARD_API_URL
+    string "SkyGuard API base URL"
+    default ""
+    help
+        Base URL ending in /api/v1. HTTPS is required unless insecure HTTP is
+        explicitly enabled for a trusted local development network.
+
+config SKYGUARD_API_KEY
+    string "Station-scoped ingest API key"
+    default ""
+    help
+        Provision with `uv run --package skyguard-api skyguard-api provision-key`.
+
+config SKYGUARD_STATION_ID
+    string "Registered station ID"
+    default ""
+
+config SKYGUARD_ELEVATION_M
+    int "Station elevation in metres"
+    default 0
+    range -500 9000
+
+config SKYGUARD_SAMPLE_INTERVAL_SECONDS
+    int "Sample cadence in seconds"
+    default 3600
+    range 3600 3600
+    help
+        L3 parity currently requires hourly samples.
+
+config SKYGUARD_I2C_SDA_GPIO
+    int "BME280 SDA GPIO"
+    default 8
+    range 0 48
+
+config SKYGUARD_I2C_SCL_GPIO
+    int "BME280 SCL GPIO"
+    default 9
+    range 0 48
+
+config SKYGUARD_BME280_ADDRESS
+    hex "BME280 7-bit I2C address"
+    default 0x76
+    range 0x76 0x77
+
+config SKYGUARD_TENSOR_ARENA_BYTES
+    int "TensorFlow Lite Micro tensor arena size"
+    default 65536
+    range 16384 262144
+
+config SKYGUARD_ALLOW_INSECURE_HTTP
+    bool "Allow unencrypted HTTP (local development only)"
+    default n
+    help
+        Never enable this on an untrusted network. API keys are bearer secrets.
+
+endmenu
