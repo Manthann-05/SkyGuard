@@ -12,11 +12,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@react-three/fiber": "^9.8.2",
     "@skyguard/contracts": "workspace:*",
     "next": "^15.2.3",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
@@ -24,6 +26,7 @@
     "@types/node": "^22.13.10",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
+    "@types/three": "^0.188.0",
     "eslint": "^9.22.0",
     "eslint-config-next": "^15.2.3",
     "postcss": "^8.5.3",
