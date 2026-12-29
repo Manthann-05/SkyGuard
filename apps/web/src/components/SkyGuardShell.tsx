@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 const NAV_ITEMS = [
   { href: "/console", label: "Console" },
   { href: "/health", label: "Sensor health" },
+  { href: "/lab", label: "Fault Lab" },
 ];
 
 export function SkyGuardShell({ children }: { children: ReactNode }) {
