@@ -9,8 +9,9 @@ from httpx import ASGITransport, AsyncClient
 
 from skyguard_api.main import app
 from skyguard_api.models import Alert, Observation, Station, Verdict
-from skyguard_api.routers.telemetry import get_telemetry_service
+from skyguard_api.routers.telemetry import get_ingest_api_key, get_telemetry_service
 from skyguard_api.schemas.telemetry import ObservationIn, StationCreate
+from skyguard_api.services.api_keys import IngestKeyIdentity
 from skyguard_api.services.telemetry import TelemetryService
 
 
@@ -160,9 +161,45 @@ async def telemetry_client() -> AsyncIterator[
     app.dependency_overrides[get_telemetry_service] = lambda: TelemetryService(
         repo, publisher=pub  # type: ignore[arg-type]
     )
+    app.dependency_overrides[get_ingest_api_key] = lambda: IngestKeyIdentity(
+        key_id=uuid4(),
+        station_id="IND-DEL-SAFD",
+    )
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac, repo, pub
     app.dependency_overrides.clear()
+
+
+async def test_ingest_requires_station_api_key(
+    telemetry_client: tuple[AsyncClient, _FakeTelemetryRepo, _FakePublisher],
+) -> None:
+    ac, _repo, _pub = telemetry_client
+    app.dependency_overrides.pop(get_ingest_api_key)
+    response = await ac.post(
+        "/api/v1/observations",
+        json={
+            "observations": [
+                {"station_id": "IND-DEL-SAFD", "ts": "2024-05-29T09:00:00Z", "t_c": 30.0}
+            ]
+        },
+    )
+    assert response.status_code == 401
+
+
+async def test_ingest_key_cannot_write_another_station(
+    telemetry_client: tuple[AsyncClient, _FakeTelemetryRepo, _FakePublisher],
+) -> None:
+    ac, repo, _pub = telemetry_client
+    response = await ac.post(
+        "/api/v1/observations",
+        json={
+            "observations": [
+                {"station_id": "IND-OTHER-01", "ts": "2024-05-29T09:00:00Z", "t_c": 30.0}
+            ]
+        },
+    )
+    assert response.status_code == 403
+    assert not repo.obs
 
 
 async def test_ingest_idempotent_and_preserves_raw(
@@ -206,6 +243,10 @@ async def test_ingest_rejects_unknown_station_and_naive_ts(
     telemetry_client: tuple[AsyncClient, _FakeTelemetryRepo, _FakePublisher],
 ) -> None:
     ac, _repo, _pub = telemetry_client
+    app.dependency_overrides[get_ingest_api_key] = lambda: IngestKeyIdentity(
+        key_id=uuid4(),
+        station_id="IND-NOPE-00",
+    )
     missing = await ac.post(
         "/api/v1/observations",
         json={
@@ -216,6 +257,10 @@ async def test_ingest_rejects_unknown_station_and_naive_ts(
     )
     assert missing.status_code == 404
 
+    app.dependency_overrides[get_ingest_api_key] = lambda: IngestKeyIdentity(
+        key_id=uuid4(),
+        station_id="IND-DEL-SAFD",
+    )
     naive = await ac.post(
         "/api/v1/observations",
         json={

@@ -15,6 +15,9 @@ dependencies = [
   "redis>=5.2.1",
 ]
 
+[project.scripts]
+skyguard-api = "skyguard_api.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

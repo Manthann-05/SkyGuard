@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,14 @@ class Settings(BaseSettings):
     ask_station_enabled: bool = False
     model_version: str = "2026.12.p4-l0l5"
     eval_report_path: str = "ml/artifacts/eval_phase4_report.json"
+
+    @model_validator(mode="after")
+    def require_production_api_key_pepper(self) -> "Settings":
+        if self.app_env.lower() in {"prod", "production"} and (
+            self.api_key_pepper == "change-me-local-only" or len(self.api_key_pepper) < 32
+        ):
+            raise ValueError("Production requires API_KEY_PEPPER with at least 32 characters.")
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

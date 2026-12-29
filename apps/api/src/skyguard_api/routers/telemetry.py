@@ -5,11 +5,22 @@ import logging
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    Security,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
+from fastapi.security import APIKeyHeader
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from skyguard_api.config import get_settings
 from skyguard_api.db.session import get_db_session
+from skyguard_api.repositories.api_keys import ApiKeyRepository
 from skyguard_api.repositories.telemetry import TelemetryRepository
 from skyguard_api.schemas.common import StationResponse
 from skyguard_api.schemas.telemetry import (
@@ -21,10 +32,14 @@ from skyguard_api.schemas.telemetry import (
     StationSeriesResponse,
     VerdictItem,
 )
+from skyguard_api.services.api_keys import ApiKeyService, IngestKeyIdentity, InvalidApiKeyError
 from skyguard_api.services.telemetry import RedisStreamPublisher, TelemetryService
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["telemetry"])
+_station_api_key_header = APIKeyHeader(
+    name="X-API-Key", scheme_name="StationIngestKey", auto_error=False
+)
 
 
 def get_telemetry_service(
@@ -38,6 +53,31 @@ def get_telemetry_service(
 
 
 TelemetryServiceDep = Annotated[TelemetryService, Depends(get_telemetry_service)]
+
+
+async def get_ingest_api_key(
+    secret: Annotated[str | None, Security(_station_api_key_header)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> IngestKeyIdentity:
+    if not secret:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="A station ingest API key is required.",
+            headers={"WWW-Authenticate": "ApiKey"},
+        )
+    service = ApiKeyService(
+        ApiKeyRepository(session),
+        TelemetryRepository(session),
+        get_settings().api_key_pepper,
+    )
+    try:
+        return await service.authenticate_ingest_key(secret)
+    except InvalidApiKeyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="The station ingest API key is invalid or inactive.",
+            headers={"WWW-Authenticate": "ApiKey"},
+        ) from exc
 
 
 @router.post("/stations", response_model=StationResponse, status_code=status.HTTP_201_CREATED)
@@ -81,7 +121,13 @@ async def get_station_series(
 async def ingest_observations(
     payload: ObservationIngestRequest,
     service: TelemetryServiceDep,
+    api_key: Annotated[IngestKeyIdentity, Depends(get_ingest_api_key)],
 ) -> IngestResponse:
+    if any(item.station_id != api_key.station_id for item in payload.observations):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="The station API key cannot ingest observations for another station.",
+        )
     try:
         return await service.ingest_observations(payload.observations)
     except LookupError as exc:
