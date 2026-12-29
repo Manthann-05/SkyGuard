@@ -13,3 +13,4 @@ Phase 6 delivers an interactive Fault Lab and browser inference using the traine
 2. The browser demo generates explicitly simulated 24-hour windows and fault cases locally. It shows L3 reconstruction error against the model's exported thresholds, not a fabricated live verdict or a replacement for the complete L0–L5 pipeline.
 3. Keep the existing 24-hour, three-channel `[t_c, p_hpa, rh_pct]` input contract. Export the normalization and reconstruction graph; calculate the same weighted full-window/tail error in the browser.
 4. Preserve an explicit simulated-data disclosure in model metadata and the Fault Lab. No new backend service is required.
+5. Copy the runtime's WASM loader and binary into generated public assets during web dev/build. Include those assets and the model files in the standalone Docker runtime.
