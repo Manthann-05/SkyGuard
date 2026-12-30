@@ -14,7 +14,8 @@ COPY ml/pyproject.toml ml/pyproject.toml
 COPY apps/api/src apps/api/src
 COPY apps/worker/pyproject.toml apps/worker/pyproject.toml
 COPY apps/worker/src apps/worker/src
+COPY ml/artifacts/l3_autoencoder.json ml/artifacts/l3_autoencoder.json
 
 RUN uv sync --package skyguard-worker --no-dev --frozen || uv sync --package skyguard-worker --no-dev
 
-CMD ["uv", "run", "--package", "skyguard-worker", "python", "-m", "skyguard_worker.main"]
+CMD ["uv", "run", "--no-sync", "--package", "skyguard-worker", "python", "-m", "skyguard_worker.main"]
