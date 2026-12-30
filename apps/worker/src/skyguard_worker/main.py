@@ -7,6 +7,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
 from pydantic import model_validator
@@ -42,17 +43,33 @@ class WorkerSettings(BaseSettings):
     consumer_name: str = "worker-1"
     history_window: int = 168  # 7 days of hourly readings
     block_ms: int = 1000
+    worker_block_ms: int | None = None
     l3_model_path: str = "ml/artifacts/l3_autoencoder.json"
     l5_model_path: str = "ml/artifacts/l5_fusion.json"
 
     @model_validator(mode="after")
     def normalize_database_url(self) -> "WorkerSettings":
-        if self.database_url.startswith("postgres://"):
-            self.database_url = self.database_url.replace("postgres://", "postgresql+asyncpg://", 1)
-        elif self.database_url.startswith("postgresql://"):
-            self.database_url = self.database_url.replace(
-                "postgresql://", "postgresql+asyncpg://", 1
+        url = self.database_url
+        if url.startswith("postgres://"):
+            url = url.replace("postgres://", "postgresql+asyncpg://", 1)
+        elif url.startswith("postgresql://"):
+            url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+        if url.startswith("postgresql+asyncpg://") and "?" in url:
+            parts = urlsplit(url)
+            params = []
+            for k, v in parse_qsl(parts.query, keep_blank_values=True):
+                if k == "channel_binding":
+                    continue
+                if k == "sslmode":
+                    params.append(
+                        ("ssl", "require" if v in {"require", "verify-ca", "verify-full"} else v)
+                    )
+                else:
+                    params.append((k, v))
+            url = urlunsplit(
+                (parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment)
             )
+        self.database_url = url
         return self
 
 
@@ -509,6 +526,9 @@ async def run_worker() -> None:
     )
 
     try:
+        effective_block_ms = (
+            settings.worker_block_ms if settings.worker_block_ms is not None else settings.block_ms
+        )
         await _ensure_consumer_group(client, settings.redis_stream_obs, settings.consumer_group)
         while True:
             try:
@@ -517,7 +537,7 @@ async def run_worker() -> None:
                     consumername=settings.consumer_name,
                     streams={settings.redis_stream_obs: ">"},
                     count=32,
-                    block=settings.block_ms,
+                    block=effective_block_ms,
                 )
                 if not entries:
                     continue

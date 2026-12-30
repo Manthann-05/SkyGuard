@@ -1,5 +1,8 @@
+import asyncio
+import contextlib
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
@@ -13,6 +16,36 @@ from skyguard_api.routers.telemetry import router as telemetry_router
 logger = logging.getLogger(__name__)
 
 
+async def _run_embedded_worker() -> None:
+    try:
+        from skyguard_worker.main import run_worker
+    except ImportError:
+        logger.warning("EMBEDDED_WORKER=true but skyguard_worker is not installed.")
+        return
+    try:
+        await run_worker()
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception("Embedded worker crashed; API remains available.")
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    worker_task: asyncio.Task[None] | None = None
+    if settings.embedded_worker:
+        logger.info("Starting embedded L0-L5 inference worker inside API process.")
+        worker_task = asyncio.create_task(_run_embedded_worker())
+    try:
+        yield
+    finally:
+        if worker_task is not None:
+            worker_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await worker_task
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
@@ -21,6 +54,7 @@ def create_app() -> FastAPI:
         title="SkyGuard API",
         version="0.1.0",
         description="Real-time anomaly detection trust layer for Automatic Weather Stations.",
+        lifespan=_lifespan,
     )
 
     app.add_middleware(
