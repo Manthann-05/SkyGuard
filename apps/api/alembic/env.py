@@ -1,4 +1,5 @@
 from logging.config import fileConfig
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
@@ -25,6 +26,15 @@ if config.config_file_name is not None:
 
 settings = get_settings()
 sync_url = settings.database_url.replace("+asyncpg", "+psycopg2")
+if "?" in sync_url:
+    _parts = urlsplit(sync_url)
+    _params = [
+        ("sslmode", v) if k == "ssl" else (k, v)
+        for k, v in parse_qsl(_parts.query, keep_blank_values=True)
+    ]
+    sync_url = urlunsplit(
+        (_parts.scheme, _parts.netloc, _parts.path, urlencode(_params), _parts.fragment)
+    )
 config.set_main_option("sqlalchemy.url", sync_url)
 
 target_metadata = Base.metadata

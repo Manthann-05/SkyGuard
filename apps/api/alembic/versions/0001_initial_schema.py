@@ -18,7 +18,18 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE EXTENSION IF NOT EXISTS timescaledb;")
+    # Enable TimescaleDB hypertable when available (Docker / Timescale Cloud),
+    # and fall back cleanly to standard indexed PostgreSQL on free hosts (Neon / Render).
+    op.execute(
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'timescaledb') THEN
+                CREATE EXTENSION IF NOT EXISTS timescaledb;
+            END IF;
+        END $$;
+        """
+    )
 
     op.create_table(
         "stations",
@@ -63,8 +74,16 @@ def upgrade() -> None:
     )
     op.create_index("ix_observations_station_ts_desc", "observations", ["station_id", "ts"])
     op.execute(
-        "SELECT create_hypertable('observations', 'ts', if_not_exists => TRUE, "
-        "migrate_data => TRUE);"
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'timescaledb') THEN
+                PERFORM create_hypertable(
+                    'observations', 'ts', if_not_exists => TRUE, migrate_data => TRUE
+                );
+            END IF;
+        END $$;
+        """
     )
 
     op.create_table(

@@ -100,6 +100,12 @@ def test_settings_normalize_postgres_url_and_require_prod_secrets() -> None:
     s2 = Settings(database_url="postgresql://u:p@db.internal:5432/skyguard", _env_file=None)  # type: ignore[call-arg]
     assert s2.database_url == "postgresql+asyncpg://u:p@db.internal:5432/skyguard"
 
+    neon = Settings(
+        database_url="postgresql://u:p@ep-cool.neon.tech/neondb?sslmode=require&channel_binding=require",
+        _env_file=None,  # type: ignore[call-arg]
+    )
+    assert neon.database_url == "postgresql+asyncpg://u:p@ep-cool.neon.tech/neondb?ssl=require"
+
     with pytest.raises(ValueError, match="ADMIN_API_KEY"):
         Settings(
             app_env="production",
