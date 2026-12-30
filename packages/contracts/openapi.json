@@ -102,6 +102,11 @@
         ],
         "summary": "Upsert Station",
         "operationId": "upsert_station_api_v1_stations_post",
+        "security": [
+          {
+            "AdminApiKey": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1345,6 +1350,11 @@
       }
     },
     "securitySchemes": {
+      "AdminApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Admin-Key"
+      },
       "StationIngestKey": {
         "type": "apiKey",
         "in": "header",

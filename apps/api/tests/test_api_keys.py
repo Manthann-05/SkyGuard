@@ -18,7 +18,7 @@ def test_production_settings_require_a_non_placeholder_pepper() -> None:
     with pytest.raises(ValidationError, match="API_KEY_PEPPER"):
         Settings(app_env="production")
 
-    settings = Settings(app_env="production", api_key_pepper="r" * 32)
+    settings = Settings(app_env="production", api_key_pepper="r" * 32, admin_api_key="a" * 32)
     assert settings.api_key_pepper == "r" * 32
 
 

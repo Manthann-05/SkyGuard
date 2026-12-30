@@ -14,17 +14,31 @@ class Settings(BaseSettings):
     redis_stream_obs: str = "skyguard:observations"
     redis_channel_verdicts: str = "skyguard:live_verdicts"
     cors_origins: str = "http://localhost:3000"
+    cors_origin_regex: str | None = None
     api_key_pepper: str = "change-me-local-only"
+    admin_api_key: str | None = None
     ask_station_enabled: bool = False
     model_version: str = "2026.12.p4-l0l5"
     eval_report_path: str = "ml/artifacts/eval_phase4_report.json"
 
     @model_validator(mode="after")
-    def require_production_api_key_pepper(self) -> "Settings":
-        if self.app_env.lower() in {"prod", "production"} and (
-            self.api_key_pepper == "change-me-local-only" or len(self.api_key_pepper) < 32
-        ):
-            raise ValueError("Production requires API_KEY_PEPPER with at least 32 characters.")
+    def normalize_and_validate(self) -> "Settings":
+        if self.database_url.startswith("postgres://"):
+            self.database_url = self.database_url.replace("postgres://", "postgresql+asyncpg://", 1)
+        elif self.database_url.startswith("postgresql://"):
+            self.database_url = self.database_url.replace(
+                "postgresql://", "postgresql+asyncpg://", 1
+            )
+
+        if self.app_env.lower() in {"prod", "production"}:
+            if self.api_key_pepper == "change-me-local-only" or len(self.api_key_pepper) < 32:
+                raise ValueError(
+                    "Production requires API_KEY_PEPPER with at least 32 characters."
+                )
+            if not self.admin_api_key or len(self.admin_api_key) < 32:
+                raise ValueError(
+                    "Production requires ADMIN_API_KEY with at least 32 characters."
+                )
         return self
 
     @property

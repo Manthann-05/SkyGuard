@@ -1,6 +1,7 @@
 """Phase 3 REST and WebSocket endpoints for ingest, stations, verdicts, alerts, and live feed."""
 
 import asyncio
+import hmac
 import logging
 from datetime import datetime
 from typing import Annotated
@@ -40,6 +41,23 @@ router = APIRouter(prefix="/api/v1", tags=["telemetry"])
 _station_api_key_header = APIKeyHeader(
     name="X-API-Key", scheme_name="StationIngestKey", auto_error=False
 )
+_admin_api_key_header = APIKeyHeader(
+    name="X-Admin-Key", scheme_name="AdminApiKey", auto_error=False
+)
+
+
+def require_admin_key(
+    secret: Annotated[str | None, Security(_admin_api_key_header)],
+) -> None:
+    expected = get_settings().admin_api_key
+    if not expected:
+        return
+    if not secret or not hmac.compare_digest(secret, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="A valid admin API key is required.",
+            headers={"WWW-Authenticate": "ApiKey"},
+        )
 
 
 def get_telemetry_service(
@@ -84,6 +102,7 @@ async def get_ingest_api_key(
 async def upsert_station(
     payload: StationCreate,
     service: TelemetryServiceDep,
+    _: Annotated[None, Depends(require_admin_key)],
 ) -> StationResponse:
     return await service.register_station(payload)
 

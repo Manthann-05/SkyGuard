@@ -89,3 +89,21 @@ def test_metadata_contains_all_prd_tables() -> None:
     assert "severity_level" in Base.metadata.tables["verdicts"].c
     assert "explanation" in Base.metadata.tables["verdicts"].c
     _ = datetime.now(UTC)
+
+
+def test_settings_normalize_postgres_url_and_require_prod_secrets() -> None:
+    from skyguard_api.config import Settings
+
+    s = Settings(database_url="postgres://u:p@db.internal:5432/skyguard", _env_file=None)  # type: ignore[call-arg]
+    assert s.database_url == "postgresql+asyncpg://u:p@db.internal:5432/skyguard"
+
+    s2 = Settings(database_url="postgresql://u:p@db.internal:5432/skyguard", _env_file=None)  # type: ignore[call-arg]
+    assert s2.database_url == "postgresql+asyncpg://u:p@db.internal:5432/skyguard"
+
+    with pytest.raises(ValueError, match="ADMIN_API_KEY"):
+        Settings(
+            app_env="production",
+            api_key_pepper="a" * 40,
+            admin_api_key=None,
+            _env_file=None,  # type: ignore[call-arg]
+        )

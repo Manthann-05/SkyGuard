@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from redis.asyncio import Redis
 from sqlalchemy import text
@@ -43,6 +44,16 @@ class WorkerSettings(BaseSettings):
     block_ms: int = 1000
     l3_model_path: str = "ml/artifacts/l3_autoencoder.json"
     l5_model_path: str = "ml/artifacts/l5_fusion.json"
+
+    @model_validator(mode="after")
+    def normalize_database_url(self) -> "WorkerSettings":
+        if self.database_url.startswith("postgres://"):
+            self.database_url = self.database_url.replace("postgres://", "postgresql+asyncpg://", 1)
+        elif self.database_url.startswith("postgresql://"):
+            self.database_url = self.database_url.replace(
+                "postgresql://", "postgresql+asyncpg://", 1
+            )
+        return self
 
 
 def _log(level: str, message: str, **extra: Any) -> None:
