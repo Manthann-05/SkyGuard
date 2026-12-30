@@ -1,0 +1,31 @@
+# Render Blueprint for SkyGuard $0/month free-tier backend
+# Pair with Vercel (apps/web) + Neon Free Postgres + Upstash Free Redis.
+services:
+  - type: web
+    name: skyguard-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infra/Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /api/v1/healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: EMBEDDED_WORKER
+        value: "true"
+      - key: WORKER_BLOCK_MS
+        value: "15000"
+      - key: L3_MODEL_PATH
+        value: /app/ml/artifacts/l3_autoencoder.json
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CORS_ORIGIN_REGEX
+        value: ""
+      - key: API_KEY_PEPPER
+        generateValue: true
+      - key: ADMIN_API_KEY
+        generateValue: true
