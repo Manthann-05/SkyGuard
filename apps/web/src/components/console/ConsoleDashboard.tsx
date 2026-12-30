@@ -199,33 +199,35 @@ export function ConsoleDashboard() {
                 No stations are registered yet.
               </p>
             ) : (
-              <ul className="mt-3 divide-y divide-ink/20 border-y border-ink/40">
-                {stations.data.slice(0, 8).map((station) => (
-                  <li key={station.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold">{station.name}</p>
-                      <p className="truncate text-xs text-ink/65">
-                        {station.id} · {station.region ?? "Region not provided"}
-                      </p>
-                    </div>
-                    <Link
-                      href={`/stations/${encodeURIComponent(station.id)}`}
-                      className="min-h-11 shrink-0 content-center px-2 text-xs font-semibold text-isobar underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
-                    >
-                      Details
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {stations.data.length > 8 ? (
-                <p className="mt-2 text-xs text-ink/70">
-                  Showing 8 of {stations.data.length} stations. Open{" "}
-                  <Link href="/replay" className="font-semibold text-isobar underline">
-                    Replay
-                  </Link>{" "}
-                  to browse the full list.
-                </p>
-              ) : null}
+              <>
+                <ul className="mt-3 divide-y divide-ink/20 border-y border-ink/40">
+                  {stations.data.slice(0, 8).map((station) => (
+                    <li key={station.id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold">{station.name}</p>
+                        <p className="truncate text-xs text-ink/65">
+                          {station.id} · {station.region ?? "Region not provided"}
+                        </p>
+                      </div>
+                      <Link
+                        href={`/stations/${encodeURIComponent(station.id)}`}
+                        className="min-h-11 shrink-0 content-center px-2 text-xs font-semibold text-isobar underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
+                      >
+                        Details
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {stations.data.length > 8 ? (
+                  <p className="mt-2 text-xs text-ink/70">
+                    Showing 8 of {stations.data.length} stations. Open{" "}
+                    <Link href="/replay" className="font-semibold text-isobar underline">
+                      Replay
+                    </Link>{" "}
+                    to browse the full list.
+                  </p>
+                ) : null}
+              </>
             )}
           </section>
 
