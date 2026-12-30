@@ -49,5 +49,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint:web
       - run: pnpm format:check
+      - run: pnpm --filter @skyguard/web exec next typegen
       - run: pnpm typecheck:web
       - run: pnpm build:web
