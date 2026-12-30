@@ -139,7 +139,7 @@ export function LandingExperience() {
             {CASCADE.map(([layer, title, description]) => (
               <li
                 key={layer}
-                className="parallax-layer-back grid gap-2 py-4 sm:grid-cols-[70px_170px_1fr] sm:items-baseline"
+                className="grid gap-2 py-4 sm:grid-cols-[70px_170px_1fr] sm:items-baseline"
               >
                 <span className="font-mono text-sm font-bold text-chart/65">{layer}</span>
                 <h3 className="text-lg font-semibold">{title}</h3>

@@ -183,9 +183,13 @@ function ParameterChart({
     x: samples.length > 1 ? 8 + (sample.index / Math.max(points.length - 1, 1)) * 284 : 150,
     y: 82 - ((sample.value - min) / range) * 64,
   }));
-  const path = coords
-    .filter((coordinate) => !coordinate.imputed)
-    .map((coordinate, index) => `${index === 0 ? "M" : "L"} ${coordinate.x} ${coordinate.y}`)
+  const rawCoords = coords.filter((coordinate) => !coordinate.imputed);
+  const path = rawCoords
+    .map((coordinate, index) => {
+      const prev = rawCoords[index - 1];
+      const cmd = !prev || coordinate.index !== prev.index + 1 ? "M" : "L";
+      return `${cmd} ${coordinate.x} ${coordinate.y}`;
+    })
     .join(" ");
 
   return (

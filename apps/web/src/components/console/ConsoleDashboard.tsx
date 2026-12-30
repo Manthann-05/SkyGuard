@@ -217,6 +217,15 @@ export function ConsoleDashboard() {
                   </li>
                 ))}
               </ul>
+              {stations.data.length > 8 ? (
+                <p className="mt-2 text-xs text-ink/70">
+                  Showing 8 of {stations.data.length} stations. Open{" "}
+                  <Link href="/replay" className="font-semibold text-isobar underline">
+                    Replay
+                  </Link>{" "}
+                  to browse the full list.
+                </p>
+              ) : null}
             )}
           </section>
 
