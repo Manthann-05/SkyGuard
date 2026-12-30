@@ -102,13 +102,17 @@ body {
 }
 
 /* Tactile offset shadow button utility (no blur, no gradient) */
+:root {
+  --sg-shadow-color: #0e2233;
+}
+
 .sg-btn-shadow {
-  box-shadow: 3px 3px 0 0 #0e2233;
+  box-shadow: 3px 3px 0 0 var(--sg-shadow-color);
 }
 
 .sg-btn-shadow:active:not(:disabled) {
   transform: translate(3px, 3px);
-  box-shadow: 0 0 0 0 #0e2233;
+  box-shadow: 0 0 0 0 var(--sg-shadow-color);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -121,18 +125,16 @@ body {
     scroll-behavior: auto !important;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .parallax-layer-back,
-    .parallax-layer-front,
-    .kinetic-heading,
-    .isobar-orbit path {
-      animation: none !important;
-      translate: none !important;
-    }
+  .parallax-layer-back,
+  .parallax-layer-front,
+  .kinetic-heading,
+  .isobar-orbit path {
+    animation: none !important;
+    translate: none !important;
+  }
 
-    .isobar-orbit path {
-      stroke-dasharray: none;
-    }
+  .isobar-orbit path {
+    stroke-dasharray: none;
   }
 }
 
@@ -143,6 +145,7 @@ html[data-theme="night"] {
   --color-warm-front: #ff9188;
   --color-occluded: #c5a5ff;
   --color-clear: #72d4b5;
+  --sg-shadow-color: #e9eef0;
 }
 
 html[data-theme="night"] .bg-chart {

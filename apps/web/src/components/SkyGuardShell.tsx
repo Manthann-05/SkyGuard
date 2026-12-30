@@ -17,8 +17,12 @@ export function SkyGuardShell({ children }: { children: ReactNode }) {
   const [nightShift, setNightShift] = useState(false);
 
   useEffect(() => {
-    const savedTheme = window.localStorage.getItem("skyguard-theme");
-    const enabled = savedTheme === "night";
+    let enabled = false;
+    try {
+      enabled = window.localStorage.getItem("skyguard-theme") === "night";
+    } catch {
+      enabled = false;
+    }
     setNightShift(enabled);
     document.documentElement.dataset.theme = enabled ? "night" : "day";
   }, []);
@@ -27,7 +31,11 @@ export function SkyGuardShell({ children }: { children: ReactNode }) {
     const enabled = !nightShift;
     setNightShift(enabled);
     document.documentElement.dataset.theme = enabled ? "night" : "day";
-    window.localStorage.setItem("skyguard-theme", enabled ? "night" : "day");
+    try {
+      window.localStorage.setItem("skyguard-theme", enabled ? "night" : "day");
+    } catch {
+      // Ignore storage failures in restricted browsing contexts.
+    }
   }
 
   return (
@@ -40,7 +48,7 @@ export function SkyGuardShell({ children }: { children: ReactNode }) {
       </a>
       <header className="border-b-2 border-ink bg-chart">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <Link href="/console" className="flex items-center gap-3" aria-label="SkyGuard console">
+          <Link href="/" className="flex items-center gap-3" aria-label="SkyGuard home">
             <span className="flex size-10 items-center justify-center border-2 border-ink bg-isobar text-sm font-bold text-white">
               SG
             </span>
