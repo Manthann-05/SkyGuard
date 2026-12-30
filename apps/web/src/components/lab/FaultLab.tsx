@@ -27,7 +27,12 @@ type ChannelResult = {
   threshold: number;
   exceeded: boolean;
 };
-type InferenceResult = { totalError: number; totalThreshold: number; channels: ChannelResult[] };
+type InferenceResult = {
+  totalError: number;
+  totalThreshold: number;
+  inferenceMs: number;
+  channels: ChannelResult[];
+};
 type LoadState = { status: "loading" } | { status: "ready" } | { status: "error"; message: string };
 
 const SCENARIOS: Scenario[] = [
@@ -144,6 +149,7 @@ function scoreReconstruction(
   input: Float32Array,
   reconstruction: Float32Array,
   metadata: ModelMetadata,
+  inferenceMs: number,
 ): InferenceResult {
   const channels = CHANNELS.map((channel, channelIndex) => {
     const channelMean = metadata.means[channelIndex];
@@ -191,6 +197,7 @@ function scoreReconstruction(
   return {
     totalError,
     totalThreshold: metadata.err_threshold,
+    inferenceMs,
     channels,
   };
 }
@@ -220,8 +227,8 @@ export function FaultLab() {
         const modelMetadata = readModelMetadata(await metadataResponse.json());
         runtimeModule.env.wasm.numThreads = 1;
         runtimeModule.env.wasm.wasmPaths = {
-          mjs: new URL("/onnxruntime/ort-wasm-simd-threaded.mjs", window.location.origin),
-          wasm: new URL("/onnxruntime/ort-wasm-simd-threaded.wasm", window.location.origin),
+          mjs: new URL("/onnxruntime/ort-wasm-simd-threaded.mjs", window.location.origin).href,
+          wasm: new URL("/onnxruntime/ort-wasm-simd-threaded.wasm", window.location.origin).href,
         };
         const modelSession = await runtimeModule.InferenceSession.create(
           "/models/l3_autoencoder.onnx",
@@ -272,8 +279,10 @@ export function FaultLab() {
 
     async function runInference() {
       try {
+        const startedAt = performance.now();
         const inputTensor = new activeRuntime.Tensor("float32", input, [1, 24, 3]);
         const outputs = await activeSession.run({ raw_window: inputTensor });
+        const inferenceMs = performance.now() - startedAt;
         const output = outputs.reconstruction;
         if (
           !output ||
@@ -282,7 +291,9 @@ export function FaultLab() {
         ) {
           throw new Error("ONNX inference returned an invalid reconstruction tensor.");
         }
-        if (!cancelled) setResult(scoreReconstruction(input, output.data, activeMetadata));
+        if (!cancelled) {
+          setResult(scoreReconstruction(input, output.data, activeMetadata, inferenceMs));
+        }
       } catch (error) {
         if (!cancelled) {
           setInferenceError(
@@ -424,6 +435,9 @@ export function FaultLab() {
               <p className="tabular-nums mt-2 text-4xl font-bold">{result.totalError.toFixed(3)}</p>
               <p className="mt-1 text-sm text-ink/75">
                 Model threshold {result.totalThreshold.toFixed(3)}
+              </p>
+              <p className="tabular-nums mt-2 text-xs text-ink/70">
+                Browser inference: {result.inferenceMs.toFixed(1)} ms
               </p>
               <p className="mt-4 font-semibold">
                 {result.totalError > result.totalThreshold
