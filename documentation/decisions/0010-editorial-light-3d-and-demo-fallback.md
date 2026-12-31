@@ -25,4 +25,5 @@ The frontend needed a cohesive, publication-grade light theme with bold architec
    - `useApiResource` attempts the live API with a 3.5 s timeout so cold-starting hosts never trap visitors in loading spinners or `"Failed to load"` screens.
    - When the API is unreachable, times out, or returns an empty collection on a fresh database, the UI seamlessly falls back to a deterministic Indian AWS demo dataset (`apps/web/src/lib/demoData.ts`) with a persistent, unambiguous **`Simulated demo data`** badge and a `"Retry live API"` action.
    - Every synthetic observation, alert, imputation, and health snapshot explicitly carries `simulated: true` (honoring `AGENTS.md` rule #3).
+   - If the Fault Lab cannot load its ONNX model, show clearly labelled simulated scenario inputs only; never present a fabricated inference score or verdict.
 4. **Night-shift mode retained:** Re-calibrated to deep slate ink (`#0E1621`) with high-contrast AA text and solid offset shadow tokens.

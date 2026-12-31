@@ -28,6 +28,7 @@ type ModelMetadata = {
   input_shape: [24, 3];
   channel_order: ["t_c", "p_hpa", "rh_pct"];
 };
+type InputMetadata = Pick<ModelMetadata, "means" | "stds">;
 type ScenarioId =
   "normal" | "temperature-spike" | "pressure-step" | "humidity-frozen" | "temperature-bias";
 type Scenario = { id: ScenarioId; label: string; description: string; defaultScale: number };
@@ -87,6 +88,11 @@ const CHANNELS = [
   { label: "Relative humidity", unit: "%" },
 ] as const;
 
+const SIMULATED_PREVIEW_METADATA: InputMetadata = {
+  means: [24.217, 954.364, 60.516],
+  stds: [9.356, 87.658, 21.255],
+};
+
 function triple(value: unknown, name: string): Triple {
   if (
     !Array.isArray(value) ||
@@ -126,7 +132,7 @@ function readModelMetadata(value: unknown): ModelMetadata {
 }
 
 function scenarioWindow(
-  metadata: ModelMetadata,
+  metadata: InputMetadata,
   scenario: ScenarioId,
   scale: number,
 ): Float32Array {
@@ -280,14 +286,29 @@ export function FaultLab() {
   }, [metadata, runtime, scenarioId, scale, session]);
 
   const selected = SCENARIOS.find((s) => s.id === scenarioId);
-  const ratio = result ? result.totalError / result.totalThreshold : 0.25;
+  const ratio = result ? result.totalError / result.totalThreshold : 0;
+  const coreStatus = result
+    ? ratio > 1
+      ? "ANOMALY DETECTED"
+      : "WITHIN THRESHOLD"
+    : loadState.status === "error"
+      ? "MODEL UNAVAILABLE"
+      : "AWAITING RESULT";
+  const previewWindow = scenarioWindow(SIMULATED_PREVIEW_METADATA, scenarioId, scale);
+  const previewOffset = 23 * 3;
+  const previewReadings = CHANNELS.map((channel, index) => ({
+    ...channel,
+    value: previewWindow[previewOffset + index] ?? 0,
+  }));
 
   return (
     <div className="space-y-10">
       <header className="grid gap-6 border-b-2 border-ink pb-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
         <div>
           <span className="inline-flex min-h-8 items-center rounded-[6px] border-2 border-ink bg-surface px-3 text-[11px] font-bold uppercase tracking-[0.16em] text-occluded">
-            In-Browser ONNX Runtime · Simulated Inputs
+            {loadState.status === "error"
+              ? "Simulated Input Preview · Model Unavailable"
+              : "In-Browser ONNX Runtime · Simulated Inputs"}
           </span>
           <h1 className="display-wdth mt-4 text-5xl font-bold leading-[0.94] sm:text-7xl">
             Fault Lab
@@ -302,8 +323,10 @@ export function FaultLab() {
           <SignalCore3D ratio={ratio} heightClass="h-[220px] sm:h-[250px]" />
           <div className="mt-2 flex items-center justify-between px-1 text-xs font-bold text-muted">
             <span>3D L3 Signal Core</span>
-            <span className={ratio > 1 ? "text-warm-front" : "text-clear"}>
-              {ratio > 1 ? "ANOMALY DETECTED" : "WITHIN THRESHOLD"}
+            <span
+              className={result ? (ratio > 1 ? "text-warm-front" : "text-clear") : "text-muted"}
+            >
+              {coreStatus}
             </span>
           </div>
         </div>
@@ -383,6 +406,37 @@ export function FaultLab() {
           </div>
         </aside>
       </section>
+
+      {loadState.status === "error" ? (
+        <section
+          aria-labelledby="simulated-preview-heading"
+          className="sg-card-3d border-2 border-occluded p-5"
+          role="status"
+        >
+          <h2 id="simulated-preview-heading" className="display-wdth text-xl font-bold">
+            Simulated scenario input
+          </h2>
+          <p className="mt-1 text-sm leading-6 text-muted">
+            The ONNX model could not load. These generated readings are for preview only; no
+            inference, anomaly score, or verdict is available.
+          </p>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+            {previewReadings.map((reading) => (
+              <div
+                key={reading.label}
+                className="rounded-[8px] border-2 border-ink bg-surface-muted p-3"
+              >
+                <dt className="text-xs font-bold uppercase tracking-wider text-muted">
+                  {reading.label}
+                </dt>
+                <dd className="mt-1 font-mono text-lg font-bold tabular-nums">
+                  {reading.value.toFixed(1)} {reading.unit}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
 
       {inferenceError ? (
         <div role="alert" className="sg-card-3d-sm border-warm-front p-4 text-sm font-semibold">
