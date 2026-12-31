@@ -1,40 +1,50 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ErrorState, LoadingState } from "@/components/ResourceState";
+import { useState } from "react";
 import { LiveFeedStrip } from "@/components/LiveFeedStrip";
-import { SimulatedBadge } from "@/components/SimulatedBadge";
-import { useApiResource } from "@/lib/useApiResource";
+import { DataSourceBadge, StatusBadge } from "@/components/ui/StatusBadge";
 import type { Alert, HealthStatus, ModelInfo, Station } from "@/lib/api";
 import { formatIst } from "@/lib/format";
+import { useApiResource } from "@/lib/useApiResource";
 
-function MetricValue({
-  loading,
-  error,
-  value,
-  label,
-}: {
-  loading: boolean;
-  error?: string;
-  value?: string | number;
-  label: string;
-}) {
-  if (loading) return <span className="text-sm text-ink/70">Loading…</span>;
-  if (error) return <span className="text-sm text-warm-front">Unavailable</span>;
-  return (
-    <span
-      className="tabular-nums text-3xl font-bold tracking-tight"
-      aria-label={`${label}: ${value}`}
-    >
-      {value ?? "—"}
-    </span>
-  );
+const SynopticField3D = dynamic(
+  () => import("@/components/scenes/SynopticField3D").then((m) => m.SynopticField3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[320px] items-center justify-center rounded-[12px] bg-surface-muted text-sm font-semibold text-muted">
+        Loading 3D station relief…
+      </div>
+    ),
+  },
+);
+
+type TriageState = "open" | "acknowledged" | "confirmed" | "rejected";
+type SeverityFilter = "all" | "critical" | "warning" | "info";
+
+function getMetricF1(metrics: Record<string, unknown>, split: string): number | undefined {
+  const splitMetrics = metrics[split];
+  if (typeof splitMetrics !== "object" || splitMetrics === null || !("f1" in splitMetrics)) {
+    return undefined;
+  }
+  return typeof splitMetrics.f1 === "number" ? splitMetrics.f1 : undefined;
 }
 
-function severityClasses(severity: Alert["verdict"]["severity_level"]): string {
-  if (severity === "critical") return "border-warm-front bg-warm-front text-white";
-  if (severity === "warning") return "border-isobar bg-isobar text-white";
-  return "border-ink bg-chart text-ink";
+function getMetricRecall(metrics: Record<string, unknown>, split: string): number | undefined {
+  const splitMetrics = metrics[split];
+  if (typeof splitMetrics !== "object" || splitMetrics === null || !("recall" in splitMetrics)) {
+    return undefined;
+  }
+  return typeof splitMetrics.recall === "number" ? splitMetrics.recall : undefined;
+}
+
+function verdictKind(verdictClass: string): "fault" | "weather" | "warn" | "info" {
+  if (verdictClass === "weather_event") return "weather";
+  if (verdictClass === "uncertain") return "warn";
+  if (verdictClass === "normal") return "info";
+  return "fault";
 }
 
 export function ConsoleDashboard() {
@@ -43,236 +53,349 @@ export function ConsoleDashboard() {
   const model = useApiResource<ModelInfo>("/models/current");
   const health = useApiResource<HealthStatus>("/healthz");
 
+  const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
+  const [regionFilter, setRegionFilter] = useState<string>("all");
+  const [triageMap, setTriageMap] = useState<Record<string, TriageState>>({});
+  const [focusedStation, setFocusedStation] = useState<string>("IND-DEL-MUNG");
+
+  const stationList = stations.status === "success" ? stations.data : [];
+  const alertList = alerts.status === "success" ? alerts.data : [];
+  const filteredAlerts = alertList.filter((alert) =>
+    severityFilter === "all" ? true : alert.verdict.severity_level === severityFilter,
+  );
+  const filteredStations = stationList.filter((station) =>
+    regionFilter === "all" ? true : station.region === regionFilter,
+  );
+
+  const openCount = alertList.filter((a) => (triageMap[a.id] ?? "open") === "open").length;
+  const criticalCount = alertList.filter((a) => a.verdict.severity_level === "critical").length;
+  const overallSource = stations.source === "live" && alerts.source === "live" ? "live" : "demo";
+
+  const temporalRecall =
+    model.status === "success"
+      ? getMetricRecall(model.data.metrics, "test_temporal_2024")
+      : undefined;
   const temporalF1 =
     model.status === "success" ? getMetricF1(model.data.metrics, "test_temporal_2024") : undefined;
-  const spatialF1 =
-    model.status === "success"
-      ? getMetricF1(model.data.metrics, "test_spatial_held_out_2024")
-      : undefined;
 
   return (
-    <div className="space-y-8">
-      <section className="flex flex-col justify-between gap-5 border-b-2 border-ink pb-7 md:flex-row md:items-end">
+    <div className="space-y-10">
+      {/* Header */}
+      <section className="flex flex-col justify-between gap-6 border-b-2 border-ink pb-8 lg:flex-row lg:items-end">
         <div>
-          <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-isobar">
-            Operations / Forecast desk
-          </p>
-          <h1 className="display-wdth text-4xl font-bold tracking-tight sm:text-6xl">
-            Network console
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-isobar">
+              Operations / Forecast Desk
+            </span>
+            <DataSourceBadge
+              source={overallSource}
+              onRetry={() => {
+                stations.retry();
+                alerts.retry();
+                model.retry();
+                health.retry();
+              }}
+            />
+          </div>
+          <h1 className="display-wdth text-5xl font-bold leading-[0.94] sm:text-7xl">
+            Network Console
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-ink/75 sm:text-base">
-            Review incoming station verdicts, network connectivity, and sensor trust signals.
-            Readings remain immutable; any replacement estimate is shown separately.
+          <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
+            Monitor anomalies, corroborate neighbours in 3D, and triage sensor faults without
+            altering immutable raw observations.
           </p>
         </div>
-        <div className="border-l-4 border-clear pl-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink/65">
+
+        <div className="sg-card-3d-sm shrink-0 bg-surface-muted px-5 py-3.5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
             Display timezone
           </p>
-          <p className="tabular-nums mt-1 text-sm font-bold">Asia/Kolkata · UTC+05:30</p>
+          <p className="mt-1 font-mono text-sm font-bold tabular-nums">Asia/Kolkata · UTC+05:30</p>
         </div>
       </section>
 
-      <section aria-label="Network summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          label="Registered stations"
-          loading={stations.status === "loading"}
-          error={stations.status === "error"}
-          value={stations.status === "success" ? stations.data.length : undefined}
-          detail="Station records in this API"
+      {/* KPI Strip */}
+      <section aria-label="Network summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="AWS Stations"
+          value={stationList.length}
+          accent="border-isobar"
+          detail={`${new Set(stationList.map((s) => s.region)).size} climate regimes`}
         />
-        <SummaryCard
-          label="Open alerts"
-          loading={alerts.status === "loading"}
-          error={alerts.status === "error"}
-          value={alerts.status === "success" ? alerts.data.length : undefined}
-          detail="Latest 100 open alerts"
+        <KpiCard
+          label="Active Alerts"
+          value={openCount}
+          accent="border-warm-front"
+          detail={`${criticalCount} critical priority`}
         />
-        <SummaryCard
-          label="Detection engine"
-          loading={model.status === "loading"}
-          error={model.status === "error"}
+        <KpiCard
+          label="Cascade Engine"
           value={
-            model.status === "success"
-              ? model.data.status === "l0_l5_active"
-                ? "L0–L5 active"
-                : "Fallback"
-              : undefined
+            model.status === "success" && model.data.status === "l0_l5_active" ? "L0–L5" : "L0–L4"
           }
-          detail={model.status === "success" ? model.data.model_version : "Model status"}
+          accent="border-occluded"
+          detail={model.status === "success" ? model.data.model_version : "Initializing"}
         />
-        <SummaryCard
-          label="API / database"
-          loading={health.status === "loading"}
-          error={health.status === "error"}
+        <KpiCard
+          label="Backend Link"
           value={
-            health.status === "success"
-              ? `${health.data.status} / ${health.data.database}`
-              : undefined
+            health.status === "success" ? (health.data.status === "ok" ? "Live" : "Demo") : "Demo"
           }
+          accent="border-clear"
           detail={
-            health.status === "success" ? `Checked ${formatIst(health.data.ts)}` : "Service health"
+            health.status === "success"
+              ? `DB: ${health.data.database}`
+              : "Synthetic snapshot active"
           }
         />
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
-        <div className="min-w-0">
-          <div className="mb-3 flex items-end justify-between gap-3">
+      {/* 3D Relief + Benchmark Overview */}
+      <section className="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.55fr)]">
+        <div className="sg-stage-frame p-3 sm:p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.15em] text-isobar">
-                Attention queue
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-isobar">
+                Interactive 3D Spatial Corroboration
               </p>
-              <h2 className="mt-1 text-2xl font-bold">Latest open alerts</h2>
+              <h2 className="display-wdth text-xl font-bold">Focus: {focusedStation}</h2>
             </div>
             <Link
-              href="/health"
-              className="min-h-11 content-center text-sm font-semibold text-isobar underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
+              href={`/stations/${encodeURIComponent(focusedStation)}`}
+              className="inline-flex min-h-9 items-center rounded-[6px] border-2 border-ink bg-surface px-3 text-xs font-bold hover:bg-chart"
             >
-              Sensor health
+              Inspect station →
             </Link>
           </div>
-          {alerts.status === "loading" ? (
-            <LoadingState label="open alerts" />
-          ) : alerts.status === "error" ? (
-            <ErrorState message={alerts.message} onRetry={alerts.retry} />
-          ) : alerts.data.length === 0 ? (
-            <p className="border border-ink/40 bg-chart p-5 text-sm text-ink/75">
-              No open alerts were returned by the API.
-            </p>
-          ) : (
-            <ul className="divide-y-2 divide-ink/20 border-2 border-ink bg-chart">
-              {alerts.data.slice(0, 8).map((alert) => (
-                <li key={alert.id} className="p-4 sm:p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <Link
-                        href={`/stations/${encodeURIComponent(alert.verdict.station_id)}`}
-                        className="font-bold text-isobar underline decoration-1 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
-                      >
-                        {alert.verdict.station_id}
-                      </Link>
-                      <p className="mt-1 text-sm font-semibold">
-                        {humanize(alert.verdict.class)} ·{" "}
-                        {alert.verdict.parameters.join(", ") || "Station"}
-                      </p>
-                    </div>
-                    <span
-                      className={`inline-flex min-h-8 items-center border px-2 text-[11px] font-bold uppercase tracking-wider ${severityClasses(alert.verdict.severity_level)}`}
-                    >
-                      {alert.verdict.severity_level}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-ink/80">{alert.verdict.explanation}</p>
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink/65">
-                    <span>{formatIst(alert.opened_at)} IST</span>
-                    <span>Confidence {(alert.verdict.confidence * 100).toFixed(0)}%</span>
-                    {alert.verdict.simulated ? (
-                      <span className="border border-occluded px-1.5 py-0.5 font-semibold text-occluded">
-                        Simulated
-                      </span>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+          <SynopticField3D
+            stations={stationList}
+            faultStationId={focusedStation}
+            heightClass="h-[300px] sm:h-[360px]"
+          />
+          <p className="mt-2 px-1 text-xs font-medium text-muted">
+            Tower height scales with station elevation. Select any alert below to shift spatial
+            witness links.
+          </p>
         </div>
 
-        <aside className="space-y-6">
-          <section aria-labelledby="station-list-title">
-            <p className="text-xs font-bold uppercase tracking-[0.15em] text-isobar">
-              Network inventory
+        <aside className="flex flex-col gap-5">
+          <div className="sg-card-3d p-5">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-occluded">
+              Honest Offline Evaluation
             </p>
-            <h2 id="station-list-title" className="mt-1 text-2xl font-bold">
-              Stations
-            </h2>
-            {stations.status === "loading" ? (
-              <div className="mt-3">
-                <LoadingState label="station inventory" />
-              </div>
-            ) : stations.status === "error" ? (
-              <div className="mt-3">
-                <ErrorState message={stations.message} onRetry={stations.retry} />
-              </div>
-            ) : stations.data.length === 0 ? (
-              <p className="mt-3 border border-ink/40 bg-chart p-4 text-sm text-ink/75">
-                No stations are registered yet.
-              </p>
-            ) : (
-              <>
-                <ul className="mt-3 divide-y divide-ink/20 border-y border-ink/40">
-                  {stations.data.slice(0, 8).map((station) => (
-                    <li key={station.id} className="flex items-center justify-between gap-3 py-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold">{station.name}</p>
-                        <p className="truncate text-xs text-ink/65">
-                          {station.id} · {station.region ?? "Region not provided"}
-                        </p>
-                        {station.simulated ? (
-                          <span className="mt-1 inline-flex">
-                            <SimulatedBadge />
-                          </span>
-                        ) : null}
-                      </div>
-                      <Link
-                        href={`/stations/${encodeURIComponent(station.id)}`}
-                        className="min-h-11 shrink-0 content-center px-2 text-xs font-semibold text-isobar underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
-                      >
-                        Details
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                {stations.data.length > 8 ? (
-                  <p className="mt-2 text-xs text-ink/70">
-                    Showing 8 of {stations.data.length} stations. Open{" "}
-                    <Link href="/replay" className="font-semibold text-isobar underline">
-                      Replay
-                    </Link>{" "}
-                    to browse the full list.
-                  </p>
-                ) : null}
-              </>
-            )}
-          </section>
-
-          <section aria-labelledby="benchmark-title" className="border-2 border-ink bg-chart p-4">
-            <p className="text-xs font-bold uppercase tracking-[0.15em] text-occluded">
-              Offline evaluation
+            <h2 className="display-wdth mt-1 text-2xl font-bold">Phase 4 Metrics</h2>
+            <p className="mt-1 text-xs font-semibold text-muted">
+              Simulated benchmark · 2024 temporal split
             </p>
-            <h2 id="benchmark-title" className="mt-1 text-lg font-bold">
-              Phase 4 event F1
-            </h2>
-            {model.status === "loading" ? (
-              <p className="mt-3 text-sm text-ink/70">Loading measured report…</p>
-            ) : model.status === "error" ? (
-              <p className="mt-3 text-sm text-warm-front">{model.message}</p>
-            ) : (
-              <>
-                <p className="mt-1 text-xs text-ink/70">
-                  {model.data.metrics.simulated === true
-                    ? "Simulated evaluation"
-                    : "Evaluation report"}
-                  {" · "}
-                  {model.data.metrics.data_mode === "simulated"
-                    ? "not live performance"
-                    : "reported data"}
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="rounded-[8px] border-2 border-ink bg-surface-muted p-3.5">
+                <p className="font-mono text-2xl font-bold tabular-nums text-clear">
+                  {temporalRecall === undefined ? "—" : `${(temporalRecall * 100).toFixed(1)}%`}
                 </p>
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <MetricReadout label="Temporal 2024" value={temporalF1} />
-                  <MetricReadout label="Held-out stations" value={spatialF1} />
-                </div>
-              </>
-            )}
-          </section>
+                <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Event Recall
+                </p>
+              </div>
+              <div className="rounded-[8px] border-2 border-ink bg-surface-muted p-3.5">
+                <p className="font-mono text-2xl font-bold tabular-nums text-isobar">
+                  {temporalF1 === undefined ? "—" : temporalF1.toFixed(3)}
+                </p>
+                <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Event F1
+                </p>
+              </div>
+            </div>
+            <p className="mt-4 text-xs leading-5 text-muted">
+              Low precision is tracked honestly in <span className="font-mono">model-card.md</span>{" "}
+              while L1 frozen rules are tuned for real-station archives.
+            </p>
+          </div>
+
+          <div className="sg-card-3d bg-ink p-5 text-chart">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-chart/70">
+              Interactive Diagnostics
+            </p>
+            <h2 className="display-wdth mt-1 text-2xl font-bold">Try Browser ML</h2>
+            <p className="mt-2 text-sm leading-6 text-chart/80">
+              Inject spikes, step bias, or frozen readings into the exported ONNX L3 autoencoder
+              running directly in WebAssembly.
+            </p>
+            <Link
+              href="/lab"
+              className="mt-4 inline-flex min-h-11 items-center rounded-[6px] border-2 border-chart bg-warm-front px-4 text-sm font-bold text-white shadow-[3px_3px_0_0_#f6f5f0] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
+            >
+              Launch Fault Lab →
+            </Link>
+          </div>
         </aside>
       </section>
 
-      <section aria-labelledby="live-feed-title" className="border-t-2 border-ink pt-6">
-        <p className="text-xs font-bold uppercase tracking-[0.15em] text-isobar">Live transport</p>
-        <h2 id="live-feed-title" className="mt-1 text-2xl font-bold">
-          Verdict stream
+      {/* Alert Queue + Station Inventory */}
+      <section className="grid gap-8 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.6fr)]">
+        <div className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-warm-front">
+                Attention Queue
+              </p>
+              <h2 className="display-wdth mt-1 text-3xl font-bold">Alert Triage</h2>
+            </div>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by severity">
+              {(["all", "critical", "warning", "info"] as const).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setSeverityFilter(lvl)}
+                  aria-pressed={severityFilter === lvl}
+                  className={`min-h-9 rounded-[6px] border-2 border-ink px-3 text-xs font-bold uppercase tracking-wider ${
+                    severityFilter === lvl
+                      ? "bg-ink text-chart"
+                      : "bg-surface text-ink hover:bg-surface-muted"
+                  }`}
+                >
+                  {lvl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {filteredAlerts.map((alert) => {
+              const triage = triageMap[alert.id] ?? "open";
+              const isFocused = focusedStation === alert.verdict.station_id;
+              return (
+                <article
+                  key={alert.id}
+                  className={`sg-card-3d p-5 transition-colors ${
+                    isFocused ? "border-isobar" : "border-ink"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/stations/${encodeURIComponent(alert.verdict.station_id)}`}
+                          className="display-wdth text-xl font-bold text-isobar underline decoration-2 underline-offset-4"
+                        >
+                          {alert.verdict.station_id}
+                        </Link>
+                        <StatusBadge
+                          kind={verdictKind(alert.verdict.class)}
+                          label={alert.verdict.class.replaceAll("_", " ")}
+                        />
+                        {alert.verdict.simulated ? (
+                          <span className="rounded-[4px] border border-occluded px-1.5 py-0.5 text-[10px] font-bold uppercase text-occluded">
+                            Simulated
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1.5 text-xs font-bold uppercase tracking-wider text-muted">
+                        Severity: {alert.verdict.severity_level} · Channels:{" "}
+                        {alert.verdict.parameters.join(", ") || "station"} · Confidence:{" "}
+                        {(alert.verdict.confidence * 100).toFixed(0)}%
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFocusedStation(alert.verdict.station_id)}
+                      className="min-h-9 rounded-[6px] border-2 border-ink bg-surface-muted px-3 text-xs font-bold hover:bg-chart"
+                    >
+                      {isFocused ? "Focused in 3D" : "Focus in 3D"}
+                    </button>
+                  </div>
+
+                  <p className="mt-3 text-sm leading-6 text-ink">{alert.verdict.explanation}</p>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-3">
+                    <span className="font-mono text-xs tabular-nums text-muted">
+                      {formatIst(alert.opened_at)} IST · Triage:{" "}
+                      <strong className="uppercase text-ink">{triage}</strong>
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          ["acknowledged", "Ack"],
+                          ["confirmed", "Confirm fault"],
+                          ["rejected", "False alarm"],
+                        ] as const
+                      ).map(([nextState, label]) => (
+                        <button
+                          key={nextState}
+                          type="button"
+                          onClick={() =>
+                            setTriageMap((prev) => ({ ...prev, [alert.id]: nextState }))
+                          }
+                          aria-pressed={triage === nextState}
+                          className={`min-h-8 rounded-[5px] border-2 border-ink px-2.5 text-[11px] font-bold ${
+                            triage === nextState
+                              ? "bg-clear text-white"
+                              : "bg-surface text-ink hover:bg-surface-muted"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Station Directory */}
+        <aside>
+          <div className="mb-4">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-isobar">Inventory</p>
+            <h2 className="display-wdth mt-1 text-3xl font-bold">Stations</h2>
+            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by region">
+              {["all", "plains", "coast", "desert", "hills"].map((reg) => (
+                <button
+                  key={reg}
+                  type="button"
+                  onClick={() => setRegionFilter(reg)}
+                  aria-pressed={regionFilter === reg}
+                  className={`min-h-8 rounded-[5px] border-2 border-ink px-2.5 text-[11px] font-bold uppercase ${
+                    regionFilter === reg
+                      ? "bg-isobar text-white"
+                      : "bg-surface text-ink hover:bg-surface-muted"
+                  }`}
+                >
+                  {reg}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <ul className="sg-card-3d divide-y-2 divide-rule overflow-hidden">
+            {filteredStations.map((station) => (
+              <li
+                key={station.id}
+                className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-surface-muted"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold">{station.name}</p>
+                  <p className="truncate font-mono text-[11px] text-muted">
+                    {station.id} · {station.elevation_m}m · {station.region ?? "india"}
+                  </p>
+                </div>
+                <Link
+                  href={`/stations/${encodeURIComponent(station.id)}`}
+                  className="inline-flex min-h-9 shrink-0 items-center rounded-[5px] border-2 border-ink bg-chart px-2.5 text-xs font-bold hover:bg-isobar hover:text-white"
+                >
+                  View
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </section>
+
+      {/* Live Stream */}
+      <section aria-labelledby="live-feed-heading" className="border-t-2 border-ink pt-8">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-isobar">Live Transport</p>
+        <h2 id="live-feed-heading" className="display-wdth mt-1 text-3xl font-bold">
+          Verdict Stream
         </h2>
         <LiveFeedStrip />
       </section>
@@ -280,52 +403,24 @@ export function ConsoleDashboard() {
   );
 }
 
-function SummaryCard({
+function KpiCard({
   label,
   value,
   detail,
-  loading,
-  error,
+  accent,
 }: {
   label: string;
-  value?: string | number;
+  value: string | number;
   detail: string;
-  loading: boolean;
-  error: boolean;
+  accent: string;
 }) {
   return (
-    <article className="flex min-h-32 flex-col justify-between border-2 border-ink bg-chart p-4">
-      <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-ink/70">{label}</h2>
-      <MetricValue
-        loading={loading}
-        error={error ? label : undefined}
-        value={value}
-        label={label}
-      />
-      <p className="truncate text-xs text-ink/65">{detail}</p>
+    <article
+      className={`sg-card-3d flex min-h-36 flex-col justify-between border-t-8 p-5 ${accent}`}
+    >
+      <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">{label}</h2>
+      <p className="display-wdth tabular-nums text-4xl font-bold sm:text-5xl">{value}</p>
+      <p className="truncate text-xs font-semibold text-muted">{detail}</p>
     </article>
   );
-}
-
-function MetricReadout({ label, value }: { label: string; value?: number }) {
-  return (
-    <div className="border-l-2 border-occluded pl-3">
-      <p className="tabular-nums text-xl font-bold">
-        {value === undefined ? "—" : value.toFixed(3)}
-      </p>
-      <p className="text-xs text-ink/70">{label}</p>
-    </div>
-  );
-}
-
-function humanize(value: string): string {
-  return value.replaceAll("_", " ");
-}
-
-function getMetricF1(metrics: Record<string, unknown>, split: string): number | undefined {
-  const splitMetrics = metrics[split];
-  if (typeof splitMetrics !== "object" || splitMetrics === null || !("f1" in splitMetrics)) {
-    return undefined;
-  }
-  return typeof splitMetrics.f1 === "number" ? splitMetrics.f1 : undefined;
 }
