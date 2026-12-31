@@ -1,89 +1,106 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ErrorState, LoadingState } from "@/components/ResourceState";
+import { DataSourceBadge, StatusBadge } from "@/components/ui/StatusBadge";
 import type { SeriesPoint, Station, StationSeries } from "@/lib/api";
 import { formatIst } from "@/lib/format";
 import { useApiResource } from "@/lib/useApiResource";
 
+const TelemetryRig3D = dynamic(
+  () => import("@/components/scenes/TelemetryRig3D").then((m) => m.TelemetryRig3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[260px] items-center justify-center rounded-[12px] bg-surface-muted text-sm font-semibold text-muted">
+        Loading 3D replay rig…
+      </div>
+    ),
+  },
+);
+
 const SERIES_LIMIT = 168;
-const PLAYBACK_INTERVAL_MS = 1000;
+const PLAYBACK_INTERVAL_MS = 900;
 const PLAYBACK_RATES = [0.5, 1, 2] as const;
 
 export function ReplayExperience() {
   const stations = useApiResource<Station[]>("/stations?limit=500");
   const [selectedStationId, setSelectedStationId] = useState("");
-  const stationId =
-    selectedStationId || (stations.status === "success" ? (stations.data[0]?.id ?? "") : "");
+  const stationList = stations.status === "success" ? stations.data : [];
+  const stationId = selectedStationId || stationList[0]?.id || "IND-DEL-MUNG";
 
   return (
-    <main className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      <Link
-        href="/"
-        className="inline-flex min-h-11 items-center font-semibold text-isobar underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
-      >
-        ← Field notes
-      </Link>
-      <header className="mt-5 border-b-2 border-ink pb-6">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-isobar">
-          Observation replay
-        </p>
-        <h1 className="display-wdth mt-2 text-4xl font-bold tracking-tight sm:text-6xl">
-          Follow the evidence.
-        </h1>
-        <p className="mt-4 max-w-2xl text-sm leading-6 text-ink/80">
-          Step through the station series returned by the API. Replay starts only when you press
-          Play. Measured values, imputations, verdicts, and simulated status are shown as reported.
-        </p>
+    <div className="min-h-screen bg-chart text-ink">
+      <header className="sticky top-0 z-40 border-b-2 border-ink bg-surface">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="sg-card-3d-sm flex size-10 items-center justify-center bg-isobar text-sm font-black text-white">
+              SG
+            </span>
+            <span className="display-wdth text-xl font-bold">SkyGuard Replay</span>
+          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/console"
+              className="inline-flex min-h-10 items-center rounded-[6px] border-2 border-ink bg-surface-muted px-3 text-xs font-bold"
+            >
+              Console
+            </Link>
+            <Link
+              href="/lab"
+              className="inline-flex min-h-10 items-center rounded-[6px] border-2 border-ink bg-isobar px-3 text-xs font-bold text-white"
+            >
+              Fault Lab
+            </Link>
+          </div>
+        </div>
       </header>
 
-      <section className="mt-8" aria-labelledby="replay-station-heading">
-        <h2 id="replay-station-heading" className="text-xs font-bold uppercase tracking-[0.15em]">
-          Select station
-        </h2>
-        {stations.status === "loading" ? (
-          <div className="mt-3">
-            <LoadingState label="stations" />
+      <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+        <header className="border-b-2 border-ink pb-7">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-isobar">
+              Observation Time Machine
+            </span>
+            <DataSourceBadge source={stations.source} onRetry={stations.retry} />
           </div>
-        ) : stations.status === "error" ? (
-          <div className="mt-3">
-            <ErrorState message={stations.message} onRetry={stations.retry} />
-          </div>
-        ) : stations.data.length === 0 ? (
-          <p className="mt-3 border border-ink/40 bg-chart p-5 text-sm text-ink/75">
-            The API returned no stations to replay.
+          <h1 className="display-wdth text-5xl font-bold leading-[0.94] sm:text-7xl">
+            Follow the evidence.
+          </h1>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
+            Scrub hour by hour through station readings, imputations, and AI verdicts while the 3D
+            telemetry rig updates in real time.
           </p>
-        ) : (
-          <>
-            <label className="mt-3 block max-w-xl">
-              <span className="sr-only">Station</span>
-              <select
-                className="min-h-11 w-full border-2 border-ink bg-chart px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
-                value={stationId}
-                onChange={(event) => setSelectedStationId(event.target.value)}
-              >
-                {stations.data.map((station) => (
-                  <option key={station.id} value={station.id}>
-                    {station.name} · {station.id}
-                    {station.region ? ` · ${station.region}` : ""}
-                    {station.simulated ? " · Simulated" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {stationId ? <StationReplay key={stationId} stationId={stationId} /> : null}
-          </>
-        )}
-      </section>
-    </main>
+        </header>
+
+        <section className="mt-8">
+          <label className="block max-w-xl">
+            <span className="text-xs font-bold uppercase tracking-[0.16em] text-muted">
+              Select station
+            </span>
+            <select
+              className="sg-card-3d-sm mt-2 min-h-12 w-full bg-surface px-4 text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
+              value={stationId}
+              onChange={(event) => setSelectedStationId(event.target.value)}
+            >
+              {stationList.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} · {s.id} ({s.region ?? "india"})
+                </option>
+              ))}
+            </select>
+          </label>
+          <StationReplay key={stationId} stationId={stationId} />
+        </section>
+      </main>
+    </div>
   );
 }
 
 function StationReplay({ stationId }: { stationId: string }) {
-  const encodedId = encodeURIComponent(stationId);
   const series = useApiResource<StationSeries>(
-    `/stations/${encodedId}/series?limit=${SERIES_LIMIT}`,
+    `/stations/${encodeURIComponent(stationId)}/series?limit=${SERIES_LIMIT}`,
   );
   const [playing, setPlaying] = useState(false);
   const [index, setIndex] = useState(0);
@@ -92,221 +109,175 @@ function StationReplay({ stationId }: { stationId: string }) {
   const points = series.status === "success" ? series.data.points : [];
 
   useEffect(() => {
-    if (!playing || points.length < 2) {
-      return;
-    }
-
+    if (!playing || points.length < 2) return;
     const timer = window.setInterval(() => {
-      setIndex((current) => {
-        if (current >= points.length - 1) {
+      setIndex((curr) => {
+        if (curr >= points.length - 1) {
           setPlaying(false);
-          return current;
+          return curr;
         }
-        return current + 1;
+        return curr + 1;
       });
     }, PLAYBACK_INTERVAL_MS / rate);
-
     return () => window.clearInterval(timer);
   }, [playing, points.length, rate]);
 
   useEffect(() => {
-    if (series.status === "success") {
-      setIndex(0);
-      setPlaying(false);
-    }
-  }, [series.status, stationId]);
+    setIndex(Math.max(0, points.length - 16));
+    setPlaying(false);
+  }, [stationId, points.length]);
 
-  if (series.status === "loading") {
-    return (
-      <div className="mt-6">
-        <LoadingState label="station observations" />
-      </div>
-    );
-  }
-  if (series.status === "error") {
-    return (
-      <div className="mt-6">
-        <ErrorState message={series.message} onRetry={series.retry} />
-      </div>
-    );
-  }
-  if (points.length === 0) {
-    return (
-      <p className="mt-6 border border-ink/40 bg-chart p-5 text-sm text-ink/75">
-        No observations are available for this station yet.
-      </p>
-    );
-  }
-
-  const currentIndex = Math.min(index, points.length - 1);
+  const currentIndex = Math.min(index, Math.max(0, points.length - 1));
   const point = points[currentIndex];
-  if (!point) {
-    return null;
-  }
+  if (!point) return null;
 
   return (
-    <div className="mt-6">
-      <div className="grid gap-4 border-y-2 border-ink py-5 sm:grid-cols-[1fr_auto] sm:items-end">
+    <div className="mt-6 space-y-6">
+      {/* Controls */}
+      <div className="sg-card-3d grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-end">
         <div>
-          <label htmlFor="replay-position" className="block text-sm font-semibold">
-            Observation {currentIndex + 1} of {points.length}
+          <label htmlFor="replay-scrubber" className="font-mono text-xs font-bold uppercase">
+            Frame {currentIndex + 1} / {points.length} · {formatIst(point.ts)} IST
           </label>
           <input
-            id="replay-position"
-            className="mt-3 min-h-11 w-full accent-isobar"
+            id="replay-scrubber"
             type="range"
             min={0}
-            max={points.length - 1}
+            max={Math.max(0, points.length - 1)}
             value={currentIndex}
-            onChange={(event) => {
+            onChange={(e) => {
               setPlaying(false);
-              setIndex(Number(event.target.value));
+              setIndex(Number(e.target.value));
             }}
+            className="mt-3 min-h-10 w-full accent-isobar"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
-            className="min-h-11 min-w-20 rounded-[6px] border-2 border-ink bg-isobar px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
             type="button"
             onClick={() => {
-              if (currentIndex === points.length - 1) {
-                setIndex(0);
-              }
-              setPlaying((current) => !current);
+              if (currentIndex >= points.length - 1) setIndex(0);
+              setPlaying((p) => !p);
             }}
-            aria-pressed={playing}
+            className="sg-btn-shadow min-h-11 min-w-24 rounded-[6px] border-2 border-ink bg-isobar px-4 text-sm font-bold text-white"
           >
-            {playing ? "Pause" : currentIndex === points.length - 1 ? "Replay" : "Play"}
+            {playing ? "Pause" : "Play"}
           </button>
           <button
-            className="min-h-11 rounded-[6px] border-2 border-ink bg-chart px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
             type="button"
             onClick={() => {
               setPlaying(false);
-              setIndex((current) => Math.max(0, current - 1));
+              setIndex((c) => Math.max(0, c - 1));
             }}
             disabled={currentIndex === 0}
-            aria-label="Previous observation"
+            className="min-h-11 rounded-[6px] border-2 border-ink bg-surface px-3 text-sm font-bold disabled:opacity-40"
           >
-            Previous
+            Prev
           </button>
           <button
-            className="min-h-11 rounded-[6px] border-2 border-ink bg-chart px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
             type="button"
             onClick={() => {
               setPlaying(false);
-              setIndex((current) => Math.min(points.length - 1, current + 1));
+              setIndex((c) => Math.min(points.length - 1, c + 1));
             }}
-            disabled={currentIndex === points.length - 1}
-            aria-label="Next observation"
+            disabled={currentIndex >= points.length - 1}
+            className="min-h-11 rounded-[6px] border-2 border-ink bg-surface px-3 text-sm font-bold disabled:opacity-40"
           >
             Next
           </button>
-          <label className="flex min-h-11 items-center gap-2 text-xs font-semibold">
-            Speed
-            <select
-              className="min-h-11 border-2 border-ink bg-chart px-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
-              value={rate}
-              onChange={(event) => {
-                const selectedRate = PLAYBACK_RATES.find(
-                  (playbackRate) => playbackRate === Number(event.target.value),
-                );
-                if (selectedRate) setRate(selectedRate);
-              }}
-            >
-              {PLAYBACK_RATES.map((playbackRate) => (
-                <option key={playbackRate} value={playbackRate}>
-                  {playbackRate}×
-                </option>
-              ))}
-            </select>
-          </label>
+          <select
+            aria-label="Playback speed"
+            value={rate}
+            onChange={(e) => {
+              const found = PLAYBACK_RATES.find((r) => r === Number(e.target.value));
+              if (found) setRate(found);
+            }}
+            className="min-h-11 rounded-[6px] border-2 border-ink bg-surface-muted px-2.5 text-xs font-bold"
+          >
+            {PLAYBACK_RATES.map((r) => (
+              <option key={r} value={r}>
+                {r}×
+              </option>
+            ))}
+          </select>
         </div>
       </div>
-      <ReplayObservation point={point} />
+
+      {/* 3D + Telemetry Detail */}
+      <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+        <div className="sg-stage-frame p-3">
+          <TelemetryRig3D
+            tC={point.t_c}
+            pHpa={point.p_hpa}
+            rhPct={point.rh_pct}
+            verdict={point.verdict_class}
+            heightClass="h-[280px]"
+          />
+        </div>
+        <ReplayCard point={point} />
+      </div>
     </div>
   );
 }
 
-function ReplayObservation({ point }: { point: SeriesPoint }) {
+function ReplayCard({ point }: { point: SeriesPoint }) {
+  const kind =
+    !point.verdict_class || point.verdict_class === "normal"
+      ? "clear"
+      : point.verdict_class === "weather_event"
+        ? "weather"
+        : "fault";
   return (
-    <article
-      className="mt-6 border-2 border-ink bg-chart p-5 sm:p-8"
-      aria-live="polite"
-      aria-atomic="true"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink/30 pb-5">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-isobar">
-            Observation · {point.source}
-          </p>
-          <time className="mt-2 block text-lg font-semibold tabular-nums" dateTime={point.ts}>
-            {formatIst(point.ts)} IST
-          </time>
-        </div>
-        {point.simulated ? (
-          <span className="border border-occluded px-2 py-1 text-xs font-bold uppercase text-occluded">
-            Simulated
+    <article className="sg-card-3d flex flex-col justify-between p-6" aria-live="polite">
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StatusBadge kind={kind} label={point.verdict_class?.replaceAll("_", " ") ?? "normal"} />
+          <span className="font-mono text-xs font-bold uppercase text-muted">
+            {point.source}
+            {point.simulated ? " · Simulated" : ""}
           </span>
-        ) : null}
+        </div>
+
+        <dl className="mt-6 grid gap-3 sm:grid-cols-3">
+          <ReadingBox label="Temperature" raw={point.t_c} imp={point.imputed_t_c} unit="°C" />
+          <ReadingBox label="Pressure" raw={point.p_hpa} imp={point.imputed_p_hpa} unit="hPa" />
+          <ReadingBox label="Humidity" raw={point.rh_pct} imp={point.imputed_rh_pct} unit="%" />
+        </dl>
       </div>
 
-      <dl className="mt-5 grid gap-4 sm:grid-cols-3">
-        <Reading label="Temperature" raw={point.t_c} imputed={point.imputed_t_c} unit="°C" />
-        <Reading
-          label={point.pressure_type === "station" ? "Station pressure" : "Sea-level pressure"}
-          raw={point.p_hpa}
-          imputed={point.imputed_p_hpa}
-          unit="hPa"
-        />
-        <Reading
-          label="Relative humidity"
-          raw={point.rh_pct}
-          imputed={point.imputed_rh_pct}
-          unit="%"
-        />
-      </dl>
-
-      <div className="mt-6 border-t border-ink/30 pt-5">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-ink/65">
-          Reported verdict
+      <div className="mt-6 border-t-2 border-rule pt-4">
+        <p className="font-mono text-xs font-bold uppercase text-muted">
+          Severity: {point.severity_level ?? "info"} · Confidence:{" "}
+          {typeof point.confidence === "number" ? `${(point.confidence * 100).toFixed(0)}%` : "—"}
         </p>
-        <p className="mt-2 text-lg font-bold">
-          {point.verdict_class?.replaceAll("_", " ") ?? "No verdict reported"}
-          {point.severity_level ? ` · ${point.severity_level}` : ""}
+        <p className="mt-2 text-sm leading-6 text-ink">
+          {point.explanation ?? "Observation within normal expected parameters."}
         </p>
-        {typeof point.confidence === "number" ? (
-          <p className="mt-1 text-sm tabular-nums">
-            Reported confidence: {point.confidence.toFixed(2)}
-          </p>
-        ) : null}
-        {point.explanation ? (
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-ink/80">{point.explanation}</p>
-        ) : null}
       </div>
     </article>
   );
 }
 
-function Reading({
+function ReadingBox({
   label,
   raw,
-  imputed,
+  imp,
   unit,
 }: {
   label: string;
   raw: number | null | undefined;
-  imputed: number | null | undefined;
+  imp: number | null | undefined;
   unit: string;
 }) {
   return (
-    <div className="border-l-2 border-isobar pl-3">
-      <dt className="text-xs text-ink/65">{label}</dt>
-      <dd className="mt-2 text-sm font-semibold tabular-nums">
-        Measured: {typeof raw === "number" ? `${raw.toFixed(1)} ${unit}` : "Missing"}
+    <div className="rounded-[8px] border-2 border-ink bg-surface-muted p-3.5">
+      <dt className="text-[10px] font-bold uppercase tracking-wider text-muted">{label}</dt>
+      <dd className="display-wdth tabular-nums mt-1 text-2xl font-bold">
+        {typeof raw === "number" ? `${raw.toFixed(1)}` : "—"}
+        <span className="ml-1 font-mono text-xs font-bold text-muted">{unit}</span>
       </dd>
-      <dd className="mt-1 text-sm tabular-nums text-ink/75">
-        Imputed: {typeof imputed === "number" ? `${imputed.toFixed(1)} ${unit}` : "Not reported"}
+      <dd className="mt-1 font-mono text-[11px] text-occluded">
+        {typeof imp === "number" ? `Imputed: ${imp.toFixed(1)} ${unit}` : "Raw intact"}
       </dd>
     </div>
   );
