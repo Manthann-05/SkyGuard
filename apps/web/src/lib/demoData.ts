@@ -17,7 +17,8 @@ import type {
 export const DEMO_ANCHOR_ISO = "2026-12-31T09:00:00Z";
 const ANCHOR_MS = Date.parse(DEMO_ANCHOR_ISO);
 
-export const DEMO_STATIONS: Station[] = [
+export const DEMO_STATIONS: Station[] = (
+  [
   {
     id: "IND-DEL-MUNG",
     name: "Delhi Mungeshpur",
@@ -178,7 +179,8 @@ export const DEMO_STATIONS: Station[] = [
     pressure_type: "station",
     region: "hills",
   },
-];
+] as const
+).map((station) => ({ ...station, simulated: true }));
 
 function hourIso(hoursAgo: number): string {
   return new Date(ANCHOR_MS - hoursAgo * 3_600_000).toISOString();
@@ -391,7 +393,8 @@ export const DEMO_ALERTS: Alert[] = [
   },
 ];
 
-export const DEMO_SENSOR_HEALTH: SensorHealth[] = [
+export const DEMO_SENSOR_HEALTH: SensorHealth[] = (
+  [
   {
     station_id: "IND-DEL-MUNG",
     parameter: "t_c",
@@ -518,7 +521,8 @@ export const DEMO_SENSOR_HEALTH: SensorHealth[] = [
     days_to_oot_low: null,
     days_to_oot_high: null,
   },
-];
+] as const
+).map((item) => ({ ...item, simulated: true }));
 
 export const DEMO_MODEL_INFO: ModelInfo = {
   model_version: "2026.12.p4-l0l5",
