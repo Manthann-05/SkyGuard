@@ -24,9 +24,25 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
   return (
     <html lang="en" className={`${archivo.variable} ${ibmPlexSans.variable}`}>
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        {demoMode ? (
+          <aside
+            role="status"
+            className="border-b-2 border-occluded bg-chart px-5 py-3 text-center text-xs text-ink"
+          >
+            <span className="mr-2 inline-flex border border-occluded px-1.5 py-0.5 font-bold uppercase text-occluded">
+              Simulated
+            </span>
+            This demo includes simulated observations. They are labeled in each record and are not
+            measured station data.
+          </aside>
+        ) : null}
+        {children}
+      </body>
     </html>
   );
 }

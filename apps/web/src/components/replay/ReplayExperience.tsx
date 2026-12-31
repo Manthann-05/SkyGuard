@@ -67,6 +67,7 @@ export function ReplayExperience() {
                   <option key={station.id} value={station.id}>
                     {station.name} · {station.id}
                     {station.region ? ` · ${station.region}` : ""}
+                    {station.simulated ? " · Simulated" : ""}
                   </option>
                 ))}
               </select>

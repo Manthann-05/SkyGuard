@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ErrorState, LoadingState } from "@/components/ResourceState";
+import { SimulatedBadge } from "@/components/SimulatedBadge";
 import { useApiResource } from "@/lib/useApiResource";
 import type { SensorHealth, Station } from "@/lib/api";
 import { formatParameter, parameterUnit } from "@/lib/format";
@@ -118,6 +119,11 @@ export function SensorHealthQueue() {
                       <span className="mt-1 block text-xs font-normal text-ink/65">
                         {item.station_id}
                       </span>
+                      {item.simulated ? (
+                        <span className="mt-1 inline-flex">
+                          <SimulatedBadge />
+                        </span>
+                      ) : null}
                     </th>
                     <td className="p-3">
                       {formatParameter(item.parameter)}

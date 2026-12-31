@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ErrorState, LoadingState } from "@/components/ResourceState";
 import { LiveFeedStrip } from "@/components/LiveFeedStrip";
+import { SimulatedBadge } from "@/components/SimulatedBadge";
 import { useApiResource } from "@/lib/useApiResource";
 import type { Alert, HealthStatus, ModelInfo, Station } from "@/lib/api";
 import { formatIst } from "@/lib/format";
@@ -208,6 +209,11 @@ export function ConsoleDashboard() {
                         <p className="truncate text-xs text-ink/65">
                           {station.id} · {station.region ?? "Region not provided"}
                         </p>
+                        {station.simulated ? (
+                          <span className="mt-1 inline-flex">
+                            <SimulatedBadge />
+                          </span>
+                        ) : null}
                       </div>
                       <Link
                         href={`/stations/${encodeURIComponent(station.id)}`}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ErrorState, LoadingState } from "@/components/ResourceState";
+import { SimulatedBadge } from "@/components/SimulatedBadge";
 import { useApiResource } from "@/lib/useApiResource";
 import type { Alert, Station, StationSeries } from "@/lib/api";
 import { formatIst } from "@/lib/format";
@@ -42,6 +43,11 @@ export function StationDetail({ stationId }: { stationId: string }) {
             <h1 className="display-wdth mt-2 text-4xl font-bold tracking-tight sm:text-6xl">
               {station.data.name}
             </h1>
+            {station.data.simulated ? (
+              <div className="mt-3">
+                <SimulatedBadge />
+              </div>
+            ) : null}
             <p className="mt-2 text-sm text-ink/70">
               {station.data.id}
               {station.data.region ? ` · ${station.data.region}` : ""}
