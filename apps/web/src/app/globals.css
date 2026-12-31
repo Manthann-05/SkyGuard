@@ -1,17 +1,28 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* Synoptic Chart Color Tokens (strictly flat — zero gradients) */
-  --color-chart: #e9eef0;
-  --color-ink: #0e2233;
-  --color-isobar: #1f5aa6;
-  --color-warm-front: #c8372d;
-  --color-occluded: #6b3fa0;
-  --color-clear: #1e7f63;
+  /* "Alabaster & Signal" Editorial Light Palette (strictly flat — ZERO gradients) */
+  --color-chart: #f6f5f0;
+  --color-surface: #ffffff;
+  --color-surface-muted: #ecebe4;
+  --color-rule: #d4d2c7;
+  --color-ink: #111820;
+  --color-muted: #4b5563;
+  --color-isobar: #1d4ed8;
+  --color-warm-front: #c93326;
+  --color-occluded: #6d28d9;
+  --color-clear: #157347;
+  --color-amber: #b45309;
 
   /* Typography */
   --font-display: var(--font-archivo), "Archivo", sans-serif;
   --font-sans: var(--font-ibm-plex-sans), "IBM Plex Sans", sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", monospace;
+}
+
+:root {
+  --sg-shadow-color: #111820;
+  --sg-paper-grid: rgba(17, 24, 32, 0.045);
 }
 
 html,
@@ -20,37 +31,87 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   overflow-x: clip;
+  scroll-behavior: smooth;
 }
 
+/* Architectural dot/drafting aesthetic using pure CSS outline border/SVG via data URI or solid rules (no gradients) */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
 .display-wdth {
   font-family: var(--font-display);
-  font-variation-settings: "wdth" 115;
+  font-variation-settings: "wdth" 118;
+  letter-spacing: -0.035em;
 }
 
-.isobar-orbit svg {
-  overflow: visible;
+.display-condensed {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 92;
+  letter-spacing: -0.025em;
 }
 
-.isobar-orbit path {
-  stroke: #1f5aa6;
-  stroke-width: 1.5;
-  opacity: 0.35;
+/* Tactile 3D extruded card & button system (solid offset shadows — zero blur, zero gradient) */
+.sg-btn-shadow {
+  box-shadow: 4px 4px 0 0 var(--sg-shadow-color);
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out;
 }
 
-@keyframes skyguard-parallax-back {
+.sg-btn-shadow:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 0 var(--sg-shadow-color);
+}
+
+.sg-btn-shadow:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 0 var(--sg-shadow-color);
+}
+
+.sg-card-3d {
+  background-color: var(--color-surface);
+  border: 2px solid var(--color-ink);
+  border-radius: 10px;
+  box-shadow: 5px 5px 0 0 var(--sg-shadow-color);
+}
+
+.sg-card-3d-sm {
+  background-color: var(--color-surface);
+  border: 2px solid var(--color-ink);
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 0 var(--sg-shadow-color);
+}
+
+.sg-card-3d-hover {
+  transition:
+    transform 160ms ease-out,
+    box-shadow 160ms ease-out;
+}
+
+.sg-card-3d-hover:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 0 var(--sg-shadow-color);
+}
+
+.sg-stage-frame {
+  background-color: var(--color-surface-muted);
+  border: 2px solid var(--color-ink);
+  border-radius: 14px;
+  box-shadow: 8px 8px 0 0 var(--sg-shadow-color);
+}
+
+/* Kinetic scroll-driven animations (progressive enhancement, non-hijacking) */
+@keyframes sg-parallax-slow {
   from {
     translate: 0 0;
   }
   to {
-    translate: 0 5rem;
+    translate: 0 3.5rem;
   }
 }
 
-@keyframes skyguard-parallax-front {
+@keyframes sg-parallax-lift {
   from {
     translate: 0 0;
   }
@@ -59,30 +120,35 @@ body {
   }
 }
 
-@keyframes skyguard-kinetic-width {
+@keyframes sg-kinetic-wdth {
   from {
-    font-variation-settings: "wdth" 95;
+    font-variation-settings: "wdth" 96;
   }
   to {
-    font-variation-settings: "wdth" 125;
+    font-variation-settings: "wdth" 124;
   }
 }
 
-@keyframes skyguard-isobar-flow {
+@keyframes sg-isobar-dash {
   to {
-    stroke-dashoffset: -44;
+    stroke-dashoffset: -48;
   }
+}
+
+.isobar-flow path {
+  stroke-dasharray: 9 12;
+  animation: sg-isobar-dash 7s linear infinite;
 }
 
 @supports (animation-timeline: view()) {
   .parallax-layer-back {
-    animation: skyguard-parallax-back linear both;
+    animation: sg-parallax-slow linear both;
     animation-timeline: view();
     animation-range: entry 0% exit 100%;
   }
 
   .parallax-layer-front {
-    animation: skyguard-parallax-front linear both;
+    animation: sg-parallax-lift linear both;
     animation-timeline: view();
     animation-range: entry 0% exit 100%;
   }
@@ -90,29 +156,10 @@ body {
 
 @supports (animation-timeline: scroll(root block)) {
   .kinetic-heading {
-    animation: skyguard-kinetic-width linear both;
+    animation: sg-kinetic-wdth linear both;
     animation-timeline: scroll(root block);
-    animation-range: 0 45vh;
+    animation-range: 0 42vh;
   }
-
-  .isobar-orbit path {
-    stroke-dasharray: 8 14;
-    animation: skyguard-isobar-flow 5s linear infinite;
-  }
-}
-
-/* Tactile offset shadow button utility (no blur, no gradient) */
-:root {
-  --sg-shadow-color: #0e2233;
-}
-
-.sg-btn-shadow {
-  box-shadow: 3px 3px 0 0 var(--sg-shadow-color);
-}
-
-.sg-btn-shadow:active:not(:disabled) {
-  transform: translate(3px, 3px);
-  box-shadow: 0 0 0 0 var(--sg-shadow-color);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -128,98 +175,106 @@ body {
   .parallax-layer-back,
   .parallax-layer-front,
   .kinetic-heading,
-  .isobar-orbit path {
+  .isobar-flow path {
     animation: none !important;
     translate: none !important;
   }
 
-  .isobar-orbit path {
+  .isobar-flow path {
     stroke-dasharray: none;
   }
 }
 
+/* Night-shift high-contrast operator palette */
 html[data-theme="night"] {
-  --color-chart: #0e2233;
-  --color-ink: #e9eef0;
-  --color-isobar: #8abaff;
-  --color-warm-front: #ff9188;
-  --color-occluded: #c5a5ff;
-  --color-clear: #72d4b5;
-  --sg-shadow-color: #e9eef0;
+  --color-chart: #0e1621;
+  --color-surface: #152233;
+  --color-surface-muted: #1b2a3e;
+  --color-rule: #2d425c;
+  --color-ink: #f0f4f8;
+  --color-muted: #b6c4d4;
+  --color-isobar: #7cb3ff;
+  --color-warm-front: #ff8e83;
+  --color-occluded: #c7a6ff;
+  --color-clear: #69d9a3;
+  --color-amber: #fbbf24;
+  --sg-shadow-color: #050a11;
 }
 
 html[data-theme="night"] .bg-chart {
-  background-color: #0e2233;
+  background-color: #0e1621;
+}
+
+html[data-theme="night"] .bg-surface {
+  background-color: #152233;
+}
+
+html[data-theme="night"] .bg-surface-muted {
+  background-color: #1b2a3e;
 }
 
 html[data-theme="night"] .bg-isobar {
-  background-color: #1f5aa6;
+  background-color: #1d4ed8;
 }
 
 html[data-theme="night"] .bg-warm-front {
-  background-color: #c8372d;
+  background-color: #b91c1c;
 }
 
 html[data-theme="night"] .bg-occluded {
-  background-color: #6b3fa0;
+  background-color: #6d28d9;
 }
 
 html[data-theme="night"] .bg-clear {
-  background-color: #1e7f63;
+  background-color: #157347;
 }
 
 html[data-theme="night"] [class*="text-ink"] {
-  color: #e9eef0;
+  color: #f0f4f8;
+}
+
+html[data-theme="night"] .text-muted {
+  color: #b6c4d4;
 }
 
 html[data-theme="night"] .text-isobar {
-  color: #8abaff;
+  color: #7cb3ff;
 }
 
 html[data-theme="night"] .text-warm-front {
-  color: #ff9188;
+  color: #ff8e83;
 }
 
 html[data-theme="night"] .text-occluded {
-  color: #c5a5ff;
+  color: #c7a6ff;
 }
 
 html[data-theme="night"] .text-clear {
-  color: #72d4b5;
-}
-
-html[data-theme="night"] .border-isobar {
-  border-color: #8abaff;
-}
-
-html[data-theme="night"] .border-warm-front {
-  border-color: #ff9188;
-}
-
-html[data-theme="night"] .border-occluded {
-  border-color: #c5a5ff;
-}
-
-html[data-theme="night"] .border-clear {
-  border-color: #72d4b5;
+  color: #69d9a3;
 }
 
 html[data-theme="night"] .border-ink {
-  border-color: #e9eef0;
+  border-color: #dce6f2;
 }
 
-html[data-theme="night"] .bg-chart.border-ink {
-  border-color: #e9eef0;
+html[data-theme="night"] .border-isobar {
+  border-color: #7cb3ff;
 }
 
-html[data-theme="night"] .hover\:text-ink:hover {
-  color: #e9eef0;
+html[data-theme="night"] .border-warm-front {
+  border-color: #ff8e83;
 }
 
-html[data-theme="night"] .hover\:border-ink:hover {
-  border-color: #e9eef0;
+html[data-theme="night"] .border-occluded {
+  border-color: #c7a6ff;
 }
 
-html[data-theme="night"] .focus-visible\:outline-isobar:focus-visible {
-  outline-color: #8abaff;
+html[data-theme="night"] .border-clear {
+  border-color: #69d9a3;
+}
+
+html[data-theme="night"] .sg-card-3d,
+html[data-theme="night"] .sg-card-3d-sm,
+html[data-theme="night"] .sg-stage-frame {
+  border-color: #dce6f2;
 }

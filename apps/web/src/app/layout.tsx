@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, IBM_Plex_Sans } from "next/font/google";
+import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
@@ -17,28 +17,38 @@ const ibmPlexSans = IBM_Plex_Sans({
   display: "swap",
 });
 
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ibm-plex-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "SkyGuard — Trust Layer for Automatic Weather Stations",
+  title: "SkyGuard — 3D Trust Layer for Automatic Weather Stations",
   description:
-    "AI/ML real-time anomaly detection across Temperature, Atmospheric Pressure, and Relative Humidity (SIH 2026 PS 26073 · MoES / IMD).",
+    "AI/ML real-time anomaly detection across Temperature (°C), Atmospheric Pressure (hPa), and Relative Humidity (%) for MoES / IMD (SIH 2026 PS 26073).",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
   return (
-    <html lang="en" className={`${archivo.variable} ${ibmPlexSans.variable}`}>
+    <html
+      lang="en"
+      className={`${archivo.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
+    >
       <body className="min-h-screen antialiased">
         {demoMode ? (
           <aside
             role="status"
-            className="border-b-2 border-occluded bg-chart px-5 py-3 text-center text-xs text-ink"
+            className="border-b-2 border-occluded bg-surface px-5 py-2.5 text-center text-xs font-medium text-ink"
           >
-            <span className="mr-2 inline-flex border border-occluded px-1.5 py-0.5 font-bold uppercase text-occluded">
+            <span className="mr-2 inline-flex rounded-[4px] border-2 border-occluded px-1.5 py-0.5 font-bold uppercase text-occluded">
               Simulated
             </span>
-            This demo includes simulated observations. They are labeled in each record and are not
-            measured station data.
+            This demo includes simulated observations labeled in each record — not measured IMD
+            station data.
           </aside>
         ) : null}
         {children}
