@@ -266,13 +266,13 @@ function ParameterChart({
         aria-label={`${formatParameter(parameter)} trace ranging ${min.toFixed(1)} to ${max.toFixed(1)} ${parameterUnit(parameter)}`}
         className="mt-3 h-32 w-full"
       >
-        <line x1="10" y1="88" x2="290" y2="88" stroke="#d4d2c7" strokeWidth="1.5" />
+        <line x1="10" y1="88" x2="290" y2="88" stroke="var(--color-rule)" strokeWidth="1.5" />
         <line
           x1="10"
           y1="18"
           x2="290"
           y2="18"
-          stroke="#d4d2c7"
+          stroke="var(--color-rule)"
           strokeWidth="1"
           strokeDasharray="4 4"
         />
@@ -285,7 +285,7 @@ function ParameterChart({
               cx={c.x}
               cy={c.y}
               r="3.8"
-              fill="#FFFFFF"
+              fill="var(--color-surface)"
               stroke="#6D28D9"
               strokeWidth="2.2"
             />

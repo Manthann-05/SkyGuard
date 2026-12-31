@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { BrandMark } from "@/components/ui/BrandMark";
+import { ThemeToggle } from "@/components/ui/ThemeControl";
 
 const NAV_ITEMS = [
   { href: "/console", label: "Console" },
@@ -14,29 +15,6 @@ const NAV_ITEMS = [
 
 export function SkyGuardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [nightShift, setNightShift] = useState(false);
-
-  useEffect(() => {
-    let enabled = false;
-    try {
-      enabled = window.localStorage.getItem("skyguard-theme") === "night";
-    } catch {
-      enabled = false;
-    }
-    setNightShift(enabled);
-    document.documentElement.dataset.theme = enabled ? "night" : "day";
-  }, []);
-
-  function toggleTheme() {
-    const enabled = !nightShift;
-    setNightShift(enabled);
-    document.documentElement.dataset.theme = enabled ? "night" : "day";
-    try {
-      window.localStorage.setItem("skyguard-theme", enabled ? "night" : "day");
-    } catch {
-      // Ignore storage errors in restricted contexts.
-    }
-  }
 
   return (
     <div className="min-h-screen bg-chart text-ink">
@@ -53,9 +31,7 @@ export function SkyGuardShell({ children }: { children: ReactNode }) {
             className="flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
             aria-label="SkyGuard home"
           >
-            <span className="sg-card-3d-sm flex size-10 items-center justify-center bg-isobar text-sm font-black tracking-tight text-white">
-              SG
-            </span>
+            <BrandMark />
             <span>
               <span className="display-wdth block text-xl font-bold leading-none">SkyGuard</span>
               <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
@@ -92,14 +68,7 @@ export function SkyGuardShell({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="sg-btn-shadow inline-flex min-h-11 items-center rounded-[6px] border-2 border-ink bg-surface-muted px-3.5 text-xs font-bold uppercase tracking-wider text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
-              aria-pressed={nightShift}
-            >
-              {nightShift ? "Light shift" : "Night shift"}
-            </button>
+            <ThemeToggle />
           </div>
         </div>
       </header>

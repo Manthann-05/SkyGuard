@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DataSourceBadge } from "@/components/ui/StatusBadge";
+import { BrandMark } from "@/components/ui/BrandMark";
+import { ThemeToggle } from "@/components/ui/ThemeControl";
 import type { Station } from "@/lib/api";
 import { useApiResource } from "@/lib/useApiResource";
 
@@ -82,43 +84,47 @@ export function LandingExperience() {
       <header className="sticky top-0 z-40 border-b-2 border-ink bg-surface">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <Link href="/" className="flex items-center gap-3">
-            <span className="sg-card-3d-sm flex size-10 items-center justify-center bg-isobar text-sm font-black text-white">
-              SG
-            </span>
+            <BrandMark />
             <span className="display-wdth text-xl font-bold tracking-tight">SkyGuard</span>
           </Link>
-          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <Link
-              href="/console"
-              className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
+          <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+            <nav
+              aria-label="Main navigation"
+              className="flex flex-wrap items-center gap-1 sm:gap-2"
             >
-              Console
-            </Link>
-            <Link
-              href="/health"
-              className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
-            >
-              Health
-            </Link>
-            <Link
-              href="/lab"
-              className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
-            >
-              Fault Lab
-            </Link>
-            <Link
-              href="/replay"
-              className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
-            >
-              Replay
-            </Link>
-            <Link
-              href="/console"
-              className="sg-btn-shadow ml-1 inline-flex min-h-11 items-center rounded-[6px] border-2 border-ink bg-isobar px-4 text-sm font-bold text-white"
-            >
-              Open app →
-            </Link>
-          </nav>
+              <Link
+                href="/console"
+                className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
+              >
+                Console
+              </Link>
+              <Link
+                href="/health"
+                className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
+              >
+                Health
+              </Link>
+              <Link
+                href="/lab"
+                className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
+              >
+                Fault Lab
+              </Link>
+              <Link
+                href="/replay"
+                className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
+              >
+                Replay
+              </Link>
+              <Link
+                href="/console"
+                className="sg-btn-shadow ml-1 inline-flex min-h-11 items-center rounded-[6px] border-2 border-ink bg-isobar px-4 text-sm font-bold text-white"
+              >
+                Open app →
+              </Link>
+            </nav>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 

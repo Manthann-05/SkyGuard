@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DataSourceBadge, StatusBadge } from "@/components/ui/StatusBadge";
+import { BrandMark } from "@/components/ui/BrandMark";
+import { ThemeToggle } from "@/components/ui/ThemeControl";
 import type { SeriesPoint, Station, StationSeries } from "@/lib/api";
 import { formatIst } from "@/lib/format";
 import { useApiResource } from "@/lib/useApiResource";
@@ -35,9 +37,7 @@ export function ReplayExperience() {
       <header className="sticky top-0 z-40 border-b-2 border-ink bg-surface">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
           <Link href="/" className="flex items-center gap-3">
-            <span className="sg-card-3d-sm flex size-10 items-center justify-center bg-isobar text-sm font-black text-white">
-              SG
-            </span>
+            <BrandMark />
             <span className="display-wdth text-xl font-bold">SkyGuard Replay</span>
           </Link>
           <div className="flex flex-wrap gap-2">
@@ -53,6 +53,7 @@ export function ReplayExperience() {
             >
               Fault Lab
             </Link>
+            <ThemeToggle />
           </div>
         </div>
       </header>

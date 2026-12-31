@@ -205,6 +205,14 @@ html[data-theme="night"] .bg-chart {
   background-color: #0e1621;
 }
 
+html[data-theme="night"] .bg-ink {
+  background-color: #0e1621;
+}
+
+html[data-theme="night"] [class*="text-chart"] {
+  color: #f0f4f8;
+}
+
 html[data-theme="night"] .bg-surface {
   background-color: #152233;
 }
@@ -271,6 +279,10 @@ html[data-theme="night"] .border-occluded {
 
 html[data-theme="night"] .border-clear {
   border-color: #69d9a3;
+}
+
+html[data-theme="night"] .border-chart {
+  border-color: #dce6f2;
 }
 
 html[data-theme="night"] .sg-card-3d,

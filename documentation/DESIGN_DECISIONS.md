@@ -53,4 +53,12 @@ storage as separate components.
 
 **Rationale:** Preserve the agreed visual system and prevent style drift.
 
-See ADRs `0001` through `0009` for phase-level decisions and acceptance context.
+## 8. Shared brand mark and light/dark theme
+
+**Decision:** Use the supplied shield mark across the site, follow the system color preference by
+default, and persist the user's explicit theme choice across all pages.
+
+**Rationale:** Branding and readable contrast should stay consistent across the landing page,
+replay, and operator dashboard.
+
+See ADRs `0001` through `0011` for phase-level decisions and acceptance context.
