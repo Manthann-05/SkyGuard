@@ -60,7 +60,7 @@ SkyGuard supports three deployment topologies:
 
 ### Step 6: Seed the Simulated Demo Network
 
-The seed operation creates seven clearly named simulated stations and up to 72 hours of hourly
+The seed operation creates eight clearly named simulated stations and up to 72 hours of hourly
 T/P/RH observations. It routes the immutable observations through the normal ingest and Redis
 worker pipeline; verdicts, alerts, health snapshots and imputations are produced by the worker.
 It never changes existing raw readings or adds synthetic model-performance metrics. The operation

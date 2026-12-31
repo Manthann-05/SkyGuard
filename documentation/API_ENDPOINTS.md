@@ -25,7 +25,7 @@ All REST routes use the `/api/v1` prefix.
 `POST /stations` accepts station ID, name, latitude, longitude, elevation, cadence, pressure type,
 optional region, and a `simulated` provenance flag. Its response is `201 Created`.
 
-`POST /demo/seed` requires `DEMO_DATA_ENABLED=true` and a configured admin key. It creates seven
+`POST /demo/seed` requires `DEMO_DATA_ENABLED=true` and a configured admin key. It creates eight
 simulated stations and a deterministic 72-hour observation window, then sends newly stored
 observations through Redis for normal worker processing. Repeat calls do not requeue stored
 timestamps. The response includes generated, accepted, and queued counts and a `simulated` flag.

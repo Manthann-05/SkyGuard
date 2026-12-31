@@ -84,12 +84,12 @@ def test_demo_observations_are_complete_simulated_and_deterministic() -> None:
     observations, start, end = build_demo_observations(now)
     repeated, repeated_start, repeated_end = build_demo_observations(now + timedelta(minutes=10))
 
-    assert len(DEMO_STATIONS) == 7
+    assert len(DEMO_STATIONS) == 8
     assert observations == repeated
     assert start == repeated_start
     assert end == repeated_end
     assert end - start == timedelta(hours=71)
-    assert len(observations) == 7 * 72
+    assert len(observations) == 8 * 72
     assert all(
         item.simulated
         and item.source == "skyguard_demo"
@@ -101,6 +101,13 @@ def test_demo_observations_are_complete_simulated_and_deterministic() -> None:
     assert {item.station_id for item in observations} == {
         station.station.id for station in DEMO_STATIONS
     }
+    drift_temps = [
+        float(item.t_c)
+        for item in observations
+        if item.station_id == "SIM-MUMBAI-DRIFT" and item.t_c is not None
+    ]
+    assert len(drift_temps) == 72
+    assert drift_temps[-1] - drift_temps[0] >= 2.0
 
 
 @pytest.mark.asyncio
@@ -196,10 +203,10 @@ async def test_demo_seed_route_returns_explicit_simulated_provenance(
             return DemoSeedResponse(
                 dataset=DEMO_DATASET,
                 simulated=True,
-                station_count=7,
-                generated_observation_count=504,
-                accepted_observation_count=504,
-                queued_observation_count=504,
+                station_count=8,
+                generated_observation_count=576,
+                accepted_observation_count=576,
+                queued_observation_count=576,
                 window_start=datetime(2026, 12, 28, tzinfo=UTC),
                 window_end=datetime(2026, 12, 31, tzinfo=UTC),
             )
@@ -227,6 +234,6 @@ async def test_demo_seed_route_returns_explicit_simulated_provenance(
         assert response.status_code == 200
         assert response.json()["simulated"] is True
         assert response.json()["dataset"] == DEMO_DATASET
-        assert response.json()["accepted_observation_count"] == 504
+        assert response.json()["accepted_observation_count"] == 576
     finally:
         app.dependency_overrides.clear()

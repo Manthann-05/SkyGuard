@@ -1,6 +1,7 @@
 """Reproducible, explicitly simulated station data for product demonstrations."""
 
 import math
+import random
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -17,16 +18,19 @@ from skyguard_api.services.telemetry import StreamPublisher, TelemetryService
 DEMO_DATASET = "skyguard-simulated-demo-v1"
 DEMO_SOURCE = "skyguard_demo"
 DEMO_WINDOW_HOURS = 72
+DEMO_DRIFT_T_C_PER_DAY = 0.9
 
 
 @dataclass(frozen=True, slots=True)
 class DemoStation:
     station: StationCreate
     scenario: str
-    base_t_c: float
-    base_p_hpa: float
+    mean_t_c: float
+    annual_t_amplitude: float
+    diurnal_t_amplitude: float
     base_rh_pct: float
-    phase: float
+    rh_annual_amplitude: float
+    is_hills: bool = False
 
 
 DEMO_STATIONS = (
@@ -41,10 +45,11 @@ DEMO_STATIONS = (
             simulated=True,
         ),
         "baseline",
-        27.0,
-        990.0,
-        56.0,
-        0.1,
+        25.5,
+        10.5,
+        6.2,
+        58.0,
+        22.0,
     ),
     DemoStation(
         StationCreate(
@@ -57,10 +62,11 @@ DEMO_STATIONS = (
             simulated=True,
         ),
         "spike",
-        29.0,
-        992.0,
-        52.0,
-        0.3,
+        25.5,
+        10.5,
+        6.2,
+        58.0,
+        22.0,
     ),
     DemoStation(
         StationCreate(
@@ -73,10 +79,11 @@ DEMO_STATIONS = (
             simulated=True,
         ),
         "frozen",
-        30.0,
-        970.0,
-        43.0,
-        0.5,
+        27.5,
+        12.0,
+        8.2,
+        38.0,
+        19.0,
     ),
     DemoStation(
         StationCreate(
@@ -90,9 +97,27 @@ DEMO_STATIONS = (
         ),
         "drift",
         28.0,
-        1008.0,
-        72.0,
-        0.7,
+        3.2,
+        3.0,
+        77.0,
+        14.0,
+    ),
+    DemoStation(
+        StationCreate(
+            id="SIM-HOOGLY-BASE",
+            name="Simulated Hooghly AWS - Baseline",
+            lat=22.9000,
+            lon=88.4000,
+            elevation_m=20.0,
+            region="East India",
+            simulated=True,
+        ),
+        "baseline",
+        25.5,
+        10.5,
+        6.2,
+        58.0,
+        22.0,
     ),
     DemoStation(
         StationCreate(
@@ -105,10 +130,11 @@ DEMO_STATIONS = (
             simulated=True,
         ),
         "step_bias",
-        29.0,
-        1004.0,
-        68.0,
-        0.9,
+        25.5,
+        10.5,
+        6.2,
+        58.0,
+        22.0,
     ),
     DemoStation(
         StationCreate(
@@ -121,10 +147,12 @@ DEMO_STATIONS = (
             simulated=True,
         ),
         "noise_burst",
-        16.0,
-        780.0,
-        61.0,
-        1.1,
+        15.5,
+        8.5,
+        5.0,
+        68.0,
+        18.0,
+        True,
     ),
     DemoStation(
         StationCreate(
@@ -137,10 +165,11 @@ DEMO_STATIONS = (
             simulated=True,
         ),
         "baseline",
-        26.0,
-        950.0,
+        25.5,
+        10.5,
+        6.2,
         58.0,
-        1.3,
+        22.0,
     ),
 )
 
@@ -161,51 +190,37 @@ def _hour_floor(value: datetime) -> datetime:
 def _base_reading(
     station: DemoStation,
     ts: datetime,
-    age_hours: int,
+    shared_t: float,
+    shared_p: float,
+    local_t_noise: float,
+    local_p_noise: float,
+    local_rh_noise: float,
 ) -> tuple[float, float, float]:
-    hour = ts.hour
-    daily = math.sin((2.0 * math.pi * (hour - 14) / 24.0) + station.phase)
-    semidiurnal = math.cos((2.0 * math.pi * hour / 12.0) + station.phase)
-    t_c = station.base_t_c + 4.0 * daily
-    p_hpa = station.base_p_hpa + 1.5 * semidiurnal
-    rh_pct = station.base_rh_pct - 3.0 * (t_c - station.base_t_c)
-    rh_pct += 6.0 * math.sin((2.0 * math.pi * (hour + 3) / 24.0) + station.phase)
+    doy = ts.timetuple().tm_yday
+    local_hour = ts.hour + station.station.lon / 15.0
+    elev_adj = (
+        -0.002 * max(0.0, station.station.elevation_m - 200.0) if not station.is_hills else 0.0
+    )
+    t_annual = station.annual_t_amplitude * math.sin(2.0 * math.pi * (doy - 60.0) / 365.25)
+    t_diurnal = station.diurnal_t_amplitude * math.sin(2.0 * math.pi * (local_hour - 8.5) / 24.0)
+    t_c = station.mean_t_c + elev_adj + t_annual + t_diurnal + shared_t + local_t_noise
 
-    front_weight = max(0.0, 1.0 - abs(age_hours - 24) / 10.0)
-    t_c += 2.5 * front_weight
-    p_hpa -= 2.0 * front_weight
-    rh_pct += 12.0 * front_weight
+    elevation = max(-500.0, min(9000.0, station.station.elevation_m))
+    base_p = 1013.25 * ((1.0 - 2.25577e-5 * elevation) ** 5.25588)
+    p_annual = -5.5 * math.sin(2.0 * math.pi * (doy - 70.0) / 365.25)
+    p_tide_12h = 1.6 * math.cos(2.0 * math.pi * (local_hour - 10.0) / 12.0)
+    p_diurnal_24h = 0.8 * math.cos(2.0 * math.pi * (local_hour - 9.0) / 24.0)
+    p_hpa = base_p + p_annual + p_tide_12h + p_diurnal_24h + shared_p + local_p_noise
 
-    elapsed_hours = DEMO_WINDOW_HOURS - 1 - age_hours
-    if station.scenario == "spike" and age_hours == 4:
-        t_c += 14.0
-    elif station.scenario == "drift":
-        t_c += 0.18 * elapsed_hours / 24.0
-    elif station.scenario == "step_bias" and age_hours <= 12:
-        t_c += 3.0
-    elif station.scenario == "noise_burst" and age_hours <= 12:
-        t_c += 3.0 * math.sin(hour * 2.7 + station.phase)
-        p_hpa += 2.0 * math.cos(hour * 2.1 + station.phase)
-    elif station.scenario == "frozen" and age_hours <= 24:
-        frozen_ts = ts + timedelta(hours=age_hours - 24)
-        frozen_hour = frozen_ts.hour
-        frozen_daily = math.sin(
-            (2.0 * math.pi * (frozen_hour - 14) / 24.0) + station.phase
-        )
-        frozen_semidiurnal = math.cos(
-            (2.0 * math.pi * frozen_hour / 12.0) + station.phase
-        )
-        frozen_age = 24
-        frozen_front = max(0.0, 1.0 - abs(frozen_age - 24) / 10.0)
-        t_c = station.base_t_c + 4.0 * frozen_daily + 2.5 * frozen_front
-        p_hpa = station.base_p_hpa + 1.5 * frozen_semidiurnal - 2.0 * frozen_front
-        rh_pct = station.base_rh_pct - 3.0 * (t_c - station.base_t_c)
-        rh_pct += 6.0 * math.sin(
-            (2.0 * math.pi * (frozen_hour + 3) / 24.0) + station.phase
-        )
-        rh_pct += 12.0 * frozen_front
+    rh_annual = station.rh_annual_amplitude * math.sin(2.0 * math.pi * (doy - 120.0) / 365.25)
+    rh_pct = station.base_rh_pct + rh_annual - 2.2 * t_diurnal + local_rh_noise
 
-    return round(t_c, 2), round(p_hpa, 2), round(min(98.0, max(20.0, rh_pct)), 2)
+    rh_pct = min(100.0, max(5.0, rh_pct))
+    return (
+        round(t_c / 0.1) * 0.1,
+        round(p_hpa / 0.1) * 0.1,
+        round(rh_pct / 0.5) * 0.5,
+    )
 
 
 def build_demo_observations(
@@ -215,12 +230,52 @@ def build_demo_observations(
     end = _hour_floor(now or datetime.now(UTC))
     start = end - timedelta(hours=DEMO_WINDOW_HOURS - 1)
     observations: list[ObservationIn] = []
+    rng = random.Random(2026073)
+    shared_p = [0.0] * DEMO_WINDOW_HOURS
+    shared_t = [0.0] * DEMO_WINDOW_HOURS
+    p_noise = [rng.gauss(0.0, 0.28) for _ in range(DEMO_WINDOW_HOURS)]
+    t_noise = [rng.gauss(0.0, 0.14) for _ in range(DEMO_WINDOW_HOURS)]
+    for offset in range(1, DEMO_WINDOW_HOURS):
+        shared_p[offset] = 0.985 * shared_p[offset - 1] + p_noise[offset]
+        shared_t[offset] = 0.98 * shared_t[offset - 1] + t_noise[offset]
 
     for station in DEMO_STATIONS:
+        local_t_noise = [rng.gauss(0.0, 0.35) for _ in range(DEMO_WINDOW_HOURS)]
+        local_p_noise = [rng.gauss(0.0, 0.22) for _ in range(DEMO_WINDOW_HOURS)]
+        local_rh_noise = [rng.gauss(0.0, 1.8) for _ in range(DEMO_WINDOW_HOURS)]
+        baseline = [
+            _base_reading(
+                station,
+                start + timedelta(hours=offset),
+                shared_t[offset],
+                shared_p[offset],
+                local_t_noise[offset],
+                local_p_noise[offset],
+                local_rh_noise[offset],
+            )
+            for offset in range(DEMO_WINDOW_HOURS)
+        ]
+        frozen_reading = baseline[DEMO_WINDOW_HOURS - 1 - 24]
+
         for offset in range(DEMO_WINDOW_HOURS):
             ts = start + timedelta(hours=offset)
-            age_hours = int((end - ts).total_seconds() // 3600)
-            t_c, p_hpa, rh_pct = _base_reading(station, ts, age_hours)
+            age_hours = DEMO_WINDOW_HOURS - 1 - offset
+            elapsed_hours = DEMO_WINDOW_HOURS - 1 - age_hours
+            t_c, p_hpa, rh_pct = baseline[offset]
+            if station.scenario == "spike" and age_hours == 4:
+                t_c += 14.0
+            elif station.scenario == "drift":
+                t_c += DEMO_DRIFT_T_C_PER_DAY * elapsed_hours / 24.0
+            elif station.scenario == "step_bias" and age_hours <= 24:
+                t_c += 3.0
+            elif station.scenario == "noise_burst" and age_hours <= 24:
+                burst_start = DEMO_WINDOW_HOURS - 1 - 24
+                burst_envelope = min(1.0, (offset - burst_start + 1) / 3.0)
+                burst_sign = -1.0 if elapsed_hours % 2 else 1.0
+                t_c += 1.5 * burst_sign * burst_envelope
+                p_hpa += 0.6 * burst_sign * burst_envelope
+            elif station.scenario == "frozen" and age_hours <= 24:
+                t_c, p_hpa, rh_pct = frozen_reading
             observations.append(
                 ObservationIn(
                     station_id=station.station.id,
