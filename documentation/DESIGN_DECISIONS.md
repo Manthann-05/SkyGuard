@@ -1,6 +1,6 @@
 # Important Design & Technical Decisions
 
-Detailed phase records live in [`../docs/decisions/`](../docs/decisions/). This index summarizes
+Detailed phase records live in [`decisions/`](decisions/). This index summarizes
 the major choices without replacing their rationale.
 
 ## 1. Layered detection and immutable observations
@@ -53,4 +53,4 @@ storage as separate components.
 
 **Rationale:** Preserve the agreed visual system and prevent style drift.
 
-See ADRs `0001` through `0008` for phase-level decisions and acceptance context.
+See ADRs `0001` through `0009` for phase-level decisions and acceptance context.

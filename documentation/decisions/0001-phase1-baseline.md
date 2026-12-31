@@ -4,7 +4,7 @@
 - **Date:** 2026-12-26
 
 ## Context
-During Phase 1 kickoff against `docs/PRD.md` (SIH 2026 PS 26073), we identified host toolchain details and minor schema/contract ambiguities that should be resolved cleanly before building detection layers.
+During Phase 1 kickoff against `documentation/PRD.md` (SIH 2026 PS 26073), we identified host toolchain details and minor schema/contract ambiguities that should be resolved cleanly before building detection layers.
 
 ## Decisions
 1. **Python 3.12 via `uv`:** The host has Python 3.14 (`py`) and a Windows Store stub for `python`, plus pre-installed CPython 3.12.14 under `uv`. Pin `>=3.12,<3.13` across `apps/api`, `apps/worker`, and `ml` for reliable prebuilt wheels across PyTorch, LightGBM, SHAP, and ONNX Runtime.

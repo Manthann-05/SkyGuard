@@ -15,8 +15,7 @@ SkyGuard/
 ├── firmware/
 │   └── esp32/                  # ESP-IDF project and native edge-rule tests
 ├── infra/                      # Dockerfiles and docker-compose.yml
-├── docs/                       # PRD, model/data references, use cases, phase ADRs
-├── documentation/              # Project guides and operational reference
+├── documentation/              # PRD, model/data references, use cases, phase ADRs, and guides
 ├── scripts/                    # Contract export, gradient check, load-test launcher
 ├── pyproject.toml              # uv workspace, Ruff, mypy, and pytest configuration
 ├── uv.lock
@@ -38,5 +37,5 @@ SkyGuard/
 | `ml/src/skyguard_ml/data/`                  | Source downloaders, station metadata, simulator, fault injection |
 | `ml/src/skyguard_ml/eval/`                  | Reproducible baseline and full-pipeline evaluations              |
 | `firmware/esp32/main/`                      | ESP32-S3 sensor, edge inference, queue, and app startup          |
-| `docs/decisions/`                           | Accepted implementation decisions for phases 1–8                 |
-| `documentation/`                            | Setup, architecture, API, data, and deployment guides            |
+| `documentation/decisions/`                  | Accepted implementation decisions for phases 1–9                 |
+| `documentation/`                            | PRD, data/model references, setup, architecture, API, and deployment guides |

@@ -45,5 +45,5 @@ unavailable live IMD feed is hard-coded as a dependency.
 ## Data provenance
 
 The seeded simulator and fault injector produce explicitly simulated observations. The current edge
-model and calibration data are also simulated. See [`../docs/data-sources.md`](../docs/data-sources.md)
-and [`../docs/model-card.md`](../docs/model-card.md) for source and evaluation details.
+model and calibration data are also simulated. See [`data-sources.md`](data-sources.md)
+and [`model-card.md`](model-card.md) for source and evaluation details.

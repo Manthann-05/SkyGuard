@@ -8,7 +8,7 @@ Manthan Kadu · SIH 2026 problem statement 26073 (MoES / IMD) · Draft of 26 Dec
 - Build one phase at a time (section 12). A phase is done only when its acceptance checks pass.
 - Never invent metrics, data or API responses. Anything simulated is labelled “Simulated” in the UI.
 - **No gradients anywhere in the UI, and above all none on buttons.**
-- Where this PRD is silent, choose the simpler option and record it in `docs/decisions/`.
+- Where this PRD is silent, choose the simpler option and record it in `documentation/decisions/`.
 
 ## 1. Product
 

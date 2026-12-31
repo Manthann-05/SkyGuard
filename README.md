@@ -9,6 +9,12 @@ demonstration system, not an operational meteorological service.
 
 ---
 
+## Live deployment
+
+- Web app: [SkyGuard on Vercel](https://sky-guard-iota.vercel.app/)
+- API base URL: `https://skyguard-api-hnws.onrender.com/api/v1`
+- API health: [Render health endpoint](https://skyguard-api-hnws.onrender.com/api/v1/healthz)
+
 ## What it does
 
 - Ingests station observations through a FastAPI API and processes them with a six-layer detection
@@ -32,8 +38,8 @@ demonstration system, not an operational meteorological service.
 - The load-test utility has local/mock test coverage, but no measured 500- or 5,000-station result
   is claimed.
 
-See [Known Issues](documentation/KNOWN_ISSUES.md) and the [Model Card](docs/model-card.md) before
-deployment.
+See [Known Issues](documentation/KNOWN_ISSUES.md) and the
+[Model Card](documentation/model-card.md) before deployment.
 
 ---
 
@@ -173,8 +179,7 @@ packages/contracts/ OpenAPI contract and generated TypeScript API types
 ml/                 Data sources, simulator, fault injection, evaluation, and model exports
 firmware/esp32/     ESP-IDF ESP32-S3 firmware and native edge tests
 infra/              Dockerfiles and Compose deployment
-docs/               PRD, model/data references, use cases, and phase decisions
-documentation/      Setup, API, architecture, database, and deployment guides
+documentation/      PRD, model/data references, use cases, phase decisions, and project guides
 ```
 
 ---
@@ -197,10 +202,11 @@ documentation/      Setup, API, architecture, database, and deployment guides
 | [Project Structure](documentation/PROJECT_STRUCTURE.md)     | Repository layout                                 |
 | [Dependencies](documentation/DEPENDENCIES.md)               | Runtime and package requirements                  |
 | [ESP32 Firmware](firmware/esp32/README.md)                  | Board setup, firmware build, and edge constraints |
-| [Product Requirements](docs/PRD.md)                         | Product scope and acceptance targets              |
-| [Data Sources](docs/data-sources.md)                        | Dataset provenance and simulated data boundaries  |
-| [Model Card](docs/model-card.md)                            | Evaluation results and model limitations          |
-| [Phase decisions](docs/decisions/)                          | Accepted implementation decisions                 |
+| [Product Requirements](documentation/PRD.md)                | Product scope and acceptance targets              |
+| [Data Sources](documentation/data-sources.md)               | Dataset provenance and simulated data boundaries  |
+| [Model Card](documentation/model-card.md)                   | Evaluation results and model limitations          |
+| [Use Cases](documentation/use-cases.md)                     | User journeys and product scenarios               |
+| [Phase decisions](documentation/decisions/)                 | Accepted implementation decisions                 |
 
 ## License
 
