@@ -48,12 +48,8 @@ def test_l0_catches_duplicates_ooo_gaps_sentinels_and_unit_mixups() -> None:
     prev = [_obs(t0 - timedelta(hours=1))]
 
     assert run_l0_ingest(_obs(t0, is_duplicate=True), prev, st).suggested_class == "corrupt"
-    assert (
-        run_l0_ingest(_obs(t0 - timedelta(hours=2)), prev, st).suggested_class == "corrupt"
-    )
-    assert (
-        run_l0_ingest(_obs(t0, is_out_of_order=True), prev, st).suggested_class == "corrupt"
-    )
+    assert run_l0_ingest(_obs(t0 - timedelta(hours=2)), prev, st).suggested_class == "corrupt"
+    assert run_l0_ingest(_obs(t0, is_out_of_order=True), prev, st).suggested_class == "corrupt"
     assert run_l0_ingest(_obs(t0, None, None, None), prev, st).suggested_class == "comm_gap"
     assert run_l0_ingest(_obs(t0, t_c=-999.0), prev, st).suggested_class == "corrupt"
     assert run_l0_ingest(_obs(t0, p_hpa=101325.0), prev, st).suggested_class == "corrupt"
@@ -73,6 +69,16 @@ def test_l1_catches_spike_frozen_range_and_guards_rh_zero() -> None:
         _obs(t0 - timedelta(hours=h), t_c=30.0, p_hpa=985.0 + h * 0.2, rh_pct=50.0)
         for h in (3, 2, 1)
     ]
+    short_flat_hist = [
+        _obs(t0 - timedelta(hours=h), t_c=30.0, p_hpa=985.0 + h * 0.2, rh_pct=50.0) for h in (2, 1)
+    ]
+    short_run = run_l1_physics(
+        _obs(t0, t_c=30.0, p_hpa=984.7, rh_pct=50.0),
+        short_flat_hist,
+        st,
+    )
+    assert short_run.suggested_class == "normal"
+
     res = run_l1_physics(_obs(t0, t_c=30.0, p_hpa=984.7, rh_pct=50.0), frozen_hist, st)
     assert res.suggested_class == "frozen"
     assert "t_c" in res.parameters
@@ -119,9 +125,7 @@ def test_l2_fits_12h_pressure_tide_and_flags_offset() -> None:
         + 1.6 * math.cos(2.0 * math.pi * ((check_ts.hour + 77.2 / 15.0) - 10.0) / 12.0)
         + 0.7 * math.cos(2.0 * math.pi * ((check_ts.hour + 77.2 / 15.0) - 9.0) / 24.0)
     )
-    assert (
-        run_l2_temporal(_obs(check_ts, p_hpa=normal_p), 77.2, state).suggested_class == "normal"
-    )
+    assert run_l2_temporal(_obs(check_ts, p_hpa=normal_p), 77.2, state).suggested_class == "normal"
     bad = run_l2_temporal(_obs(check_ts, p_hpa=normal_p + 4.5), 77.2, state)
     assert bad.suggested_class in {"step_bias", "spike"}
     assert "p_hpa" in bad.parameters

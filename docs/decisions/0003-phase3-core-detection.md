@@ -13,6 +13,7 @@ Phase 3 brings SkyGuard's first real-time end-to-end path online:
    - **Deferred to Phase 4:** LightGBM lag model (L2 stage 2), 1D convolutional autoencoder (L3), spatial neighbour robust z-score (L4), calibrated LightGBM verdict fusion + TreeSHAP (L5), and Isolation Forest comparison baseline.
 2. **Real-time L2 harmonic baseline bootstrap:**
    - Per-station harmonic coefficients (`intercept`, `annual`, `24h`, `12h` tropical pressure tide) are fitted cleanly via normal equations (ridge-regularized `7x7` Gaussian elimination in pure Python) when enough history exists (>= 48 observations), falling back safely to elevation-aware seasonal priors when cold-starting a brand-new station (lowered confidence, never forcing a false fault!).
+   - Resolution-aware frozen detection counts enough readings to cover the configured elapsed duration; three hourly samples cover only two elapsed hours.
 3. **Immutable ingest & idempotency:**
    - `POST /api/v1/observations` inserts new readings using `ON CONFLICT (station_id, ts) DO NOTHING RETURNING station_id, ts`.
    - Duplicate `(station_id, ts)` packets are never overwritten; instead they are quarantined in `ingest_events` with `event_code="DUPLICATE_PACKET"` and reported back in the HTTP response (`quarantined_count`).

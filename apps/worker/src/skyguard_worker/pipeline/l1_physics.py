@@ -198,7 +198,10 @@ def run_l1_physics(
             )
 
     # 4. Resolution-aware persistence / frozen sensor check WITH monsoon RH saturation guard
-    steps_needed = max(3, round((min_frozen_hours * 3600.0) / max(station.cadence_s, 1)))
+    steps_needed = max(
+        3,
+        math.ceil((min_frozen_hours * 3600.0) / max(station.cadence_s, 1)) + 1,
+    )
     window = [*history[-(steps_needed + 2) :], obs]
     if len(window) >= steps_needed:
         t_vals = [w.t_c for w in window if w.t_c is not None]
@@ -243,11 +246,7 @@ def run_l1_physics(
                 )
             )
             if is_saturated and (t_moving or p_moving):
-                code = (
-                    "MONSOON_RH_SATURATION_OK"
-                    if obs.rh_pct >= 94.5
-                    else "ARID_RH_FLOOR_OK"
-                )
+                code = "MONSOON_RH_SATURATION_OK" if obs.rh_pct >= 94.5 else "ARID_RH_FLOOR_OK"
                 evidence.append(
                     EvidenceRecord(
                         layer="L1",
