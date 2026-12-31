@@ -256,14 +256,18 @@ def evaluate_observation(
         "L4": l4.score,
     }
 
-    # L5 fusion: use trained calibrated LightGBM when loaded and L0/L1 didn't short-circuit
-    if l5_model is not None and l0.suggested_class == "normal" and l1.suggested_class == "normal":
+    # L5 needs a full window and must not suppress L3's explicit high-confidence noise finding.
+    if (
+        l5_model is not None
+        and l0.suggested_class == "normal"
+        and l1.suggested_class == "normal"
+        and bool(l3.details.get("window_ready", False))
+        and l3.suggested_class != "noise_burst"
+    ):
         feats = build_l5_feature_vector(l0, l1, l2, l3, l4)
         verdict_class, confidence, anom_prob, _probs = predict_l5_model(feats, l5_model)
         layer_scores["L5"] = round(anom_prob, 4)
-        params = list(
-            dict.fromkeys([*l4.parameters, *l2.parameters, *l3.parameters])
-        )
+        params = list(dict.fromkeys([*l4.parameters, *l2.parameters, *l3.parameters]))
     else:
         verdict_class, confidence, params = fuse_l0_l4_deterministic(l0, l1, l2, l3, l4)
         layer_scores["L5"] = round(
@@ -277,9 +281,7 @@ def evaluate_observation(
         if harmonic_state is None and verdict_class == "normal":
             confidence = min(confidence, 0.65)
     else:
-        peak_score = max(
-            l0.score, l1.score, l2.score, l3.score, l4.score, layer_scores["L5"]
-        )
+        peak_score = max(l0.score, l1.score, l2.score, l3.score, l4.score, layer_scores["L5"])
         sev_score, sev_level = _severity_from_score(peak_score, len(params))
 
     return VerdictPayload(

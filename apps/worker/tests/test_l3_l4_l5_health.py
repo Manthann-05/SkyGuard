@@ -12,7 +12,12 @@ from skyguard_worker.pipeline.l3_multivariate import (
     run_l3_multivariate,
 )
 from skyguard_worker.pipeline.l4_spatial import NeighbourResidual, haversine_km, run_l4_spatial
-from skyguard_worker.pipeline.l5_verdict import fuse_l0_l4_deterministic
+from skyguard_worker.pipeline.l5_verdict import (
+    L5_CLASSES,
+    L5_FEATURE_NAMES,
+    L5FusionModel,
+    fuse_l0_l4_deterministic,
+)
 from skyguard_worker.pipeline.models import LayerResult, ObservationInput, StationContext
 from skyguard_worker.pipeline.runner import evaluate_observation, evaluate_with_imputations
 
@@ -33,6 +38,22 @@ def _zero_conv(out_c: int, in_c: int, k: int = 3) -> Conv1DWeights:
             tuple(tuple(0.0 for _ in range(k)) for _ in range(in_c)) for _ in range(out_c)
         ),
         bias=tuple(0.0 for _ in range(out_c)),
+    )
+
+
+def _constant_l5_model(predicted_class: str) -> L5FusionModel:
+    predicted_index = L5_CLASSES.index(predicted_class)
+    return L5FusionModel(
+        classes=L5_CLASSES,
+        feature_names=L5_FEATURE_NAMES,
+        trees=[
+            {"tree_structure": {"leaf_value": 2.0 if i == predicted_index else 0.0}}
+            for i in range(len(L5_CLASSES))
+        ],
+        num_class=len(L5_CLASSES),
+        isotonic_x=(0.0, 1.0),
+        isotonic_y=(0.0, 1.0),
+        conformal_threshold=0.0,
     )
 
 
@@ -111,6 +132,77 @@ def test_l5_deterministic_fusion_weather_event_and_offline_uncertainty() -> None
     cls_u, conf_u, _p_u = fuse_l0_l4_deterministic(l0, l1, l2, l3, l4_offline)
     assert cls_u == "uncertain"
     assert conf_u < 0.6
+
+
+def test_l5_waits_for_a_complete_l3_window_before_fusing() -> None:
+    st = _delhi()
+    model = _constant_l5_model("spike")
+    t0 = datetime(2026, 12, 29, 0, 0, tzinfo=UTC)
+    cold_start = ObservationInput("IND-DEL-MUNG", t0, 25.0, 990.0, 55.0, simulated=True)
+    cold_verdict = evaluate_observation(cold_start, [], st, l5_model=model)
+    assert cold_verdict.verdict_class == "normal"
+    assert cold_verdict.is_anomaly is False
+
+    history = []
+    for hour in range(23):
+        local_hour = hour + st.lon / 15.0
+        t_c = 25.0 + 4.0 * math.sin(2.0 * math.pi * (local_hour - 8.5) / 24.0)
+        p_hpa = 990.0 + 1.5 * math.cos(2.0 * math.pi * (local_hour - 10.0) / 12.0)
+        rh_pct = 55.0 - 2.2 * (t_c - 25.0)
+        history.append(
+            ObservationInput(
+                "IND-DEL-MUNG",
+                t0 + timedelta(hours=hour),
+                t_c,
+                p_hpa,
+                rh_pct,
+                simulated=True,
+            )
+        )
+    hour = 23
+    local_hour = hour + st.lon / 15.0
+    t_c = 25.0 + 4.0 * math.sin(2.0 * math.pi * (local_hour - 8.5) / 24.0)
+    p_hpa = 990.0 + 1.5 * math.cos(2.0 * math.pi * (local_hour - 10.0) / 12.0)
+    rh_pct = 55.0 - 2.2 * (t_c - 25.0)
+    window_ready = ObservationInput(
+        "IND-DEL-MUNG",
+        t0 + timedelta(hours=hour),
+        t_c,
+        p_hpa,
+        rh_pct,
+        simulated=True,
+    )
+    ready_verdict = evaluate_observation(window_ready, history, st, l5_model=model)
+    assert ready_verdict.verdict_class == "spike"
+    assert ready_verdict.is_anomaly is True
+
+
+def test_l5_does_not_override_a_detected_l3_noise_burst() -> None:
+    st = _delhi()
+    model = _constant_l5_model("normal")
+    t0 = datetime(2026, 12, 29, 0, 0, tzinfo=UTC)
+    history = [
+        ObservationInput(
+            "IND-DEL-MUNG",
+            t0 + timedelta(hours=hour),
+            25.0 + 1.5 * (1.0 if hour % 2 else -1.0),
+            990.0 + 1.5 * math.cos(2.0 * math.pi * hour / 12.0),
+            55.0 + 3.0 * math.sin(2.0 * math.pi * hour / 24.0),
+            simulated=True,
+        )
+        for hour in range(23)
+    ]
+    obs = ObservationInput(
+        "IND-DEL-MUNG",
+        t0 + timedelta(hours=23),
+        25.0 + 1.5,
+        990.0 + 1.5 * math.cos(2.0 * math.pi * 23 / 12.0),
+        55.0 + 3.0 * math.sin(2.0 * math.pi * 23 / 24.0),
+        simulated=True,
+    )
+    verdict = evaluate_observation(obs, history, st, l5_model=model)
+    assert verdict.verdict_class == "noise_burst"
+    assert verdict.layer_scores["L3"] >= 0.55
 
 
 def test_cusum_detects_0_1_c_per_day_drift_within_14_days() -> None:
