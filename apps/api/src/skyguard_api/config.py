@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     cors_origin_regex: str | None = None
     api_key_pepper: str = "change-me-local-only"
     admin_api_key: str | None = None
+    demo_data_enabled: bool = False
     ask_station_enabled: bool = False
     embedded_worker: bool = False
     model_version: str = "2026.12.p4-l0l5"

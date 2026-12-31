@@ -50,6 +50,7 @@ class StationResponse(BaseModel):
     cadence_s: int
     pressure_type: PressureType
     region: str | None = None
+    simulated: bool = False
 
 
 class EvidenceItem(BaseModel):

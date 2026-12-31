@@ -42,3 +42,6 @@
 - Seeded simulator, fault injection, real-data downloader adapters, evaluation runners, generated
   OpenAPI/TypeScript contracts, and a simulated ingest load-test tool.
 - No benchmark or production-capacity claim is made without a measured run.
+- An admin-only, opt-in operation seeds a reproducible 72-hour simulated network through the
+  production ingest and worker pipeline. Station, observation, verdict, alert and health
+  provenance remains explicitly labeled; raw observations are not overwritten.

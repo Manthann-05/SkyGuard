@@ -35,6 +35,7 @@ class Station(Base):
     cadence_s: Mapped[int] = mapped_column(Integer, nullable=False, default=3600)
     pressure_type: Mapped[str] = mapped_column(String(32), nullable=False, default="station")
     region: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -162,6 +163,7 @@ class SensorHealth(Base):
     drift_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
     days_to_oot_low: Mapped[int | None] = mapped_column(Integer, nullable=True)
     days_to_oot_high: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class User(Base):

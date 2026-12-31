@@ -18,6 +18,8 @@ Copy `.env.example` to `.env` for local Compose overrides. Keep `.env`, credenti
 | `REDIS_URL`         | Redis connection URL                    | `redis://localhost:6379/0` outside Compose       |
 | `REDIS_STREAM_OBS`  | Observation stream name                 | `skyguard:observations`                          |
 | `CORS_ORIGINS`      | Comma-separated allowed browser origins | `http://localhost:3000`                          |
+| `ADMIN_API_KEY`     | Admin authentication secret             | Required to use protected admin operations       |
+| `DEMO_DATA_ENABLED` | Enables the admin-only simulated seed   | `false`; explicitly enable for demo deployments  |
 
 ## Ingest security and optional station assistant
 
@@ -33,6 +35,7 @@ Copy `.env.example` to `.env` for local Compose overrides. Keep `.env`, credenti
 | -------------------------- | -------------------------- | --------------------------------- |
 | `NEXT_PUBLIC_API_BASE_URL` | Browser-visible API root   | `http://localhost:8000/api/v1`    |
 | `NEXT_PUBLIC_WS_URL`       | Live verdict WebSocket URL | `ws://localhost:8000/api/v1/live` |
+| `NEXT_PUBLIC_DEMO_MODE`    | Shows the simulated-data notice on every page | `false`; set `true` for demo deployments |
 
 ## Worker and model settings
 

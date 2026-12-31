@@ -16,13 +16,20 @@ All REST routes use the `/api/v1` prefix.
 | GET    | `/healthz`                      | API and dependency health summary                                | None           |
 | GET    | `/metrics`                      | Prometheus text-format process liveness metric                   | None           |
 | GET    | `/stations`                     | List stations (`limit`, default 100, max 500)                    | None           |
-| POST   | `/stations`                     | Register or update station metadata                              | None           |
+| POST   | `/stations`                     | Register or update station metadata                              | Admin `X-Admin-Key` when configured |
 | GET    | `/stations/{station_id}`        | Get station metadata                                             | None           |
 | GET    | `/stations/{station_id}/series` | Read station observations and attached verdict/imputation fields | None           |
 | GET    | `/models/current`               | Current model/version metadata                                   | None           |
+| POST   | `/demo/seed`                    | Seed the explicitly enabled simulated demo network               | Admin `X-Admin-Key` |
 
 `POST /stations` accepts station ID, name, latitude, longitude, elevation, cadence, pressure type,
-and optional region. Its response is `201 Created`.
+optional region, and a `simulated` provenance flag. Its response is `201 Created`.
+
+`POST /demo/seed` requires `DEMO_DATA_ENABLED=true` and a configured admin key. It creates seven
+simulated stations and a deterministic 72-hour observation window, then sends newly stored
+observations through Redis for normal worker processing. Repeat calls do not requeue stored
+timestamps. The response includes generated, accepted, and queued counts and a `simulated` flag.
+The operation does not run automatically during startup.
 
 ## Observation ingest
 
@@ -45,6 +52,9 @@ returns `403`; schema validation errors return `422`.
 | GET    | `/verdicts`       | List recent verdicts; optional `station_id`, `limit` (1–500)                  |
 | GET    | `/alerts`         | Filter alerts by `status`, `station_id`, or `severity_level`; `limit` (1–500) |
 | GET    | `/health/sensors` | List daily sensor-health rows; optional `station_id`, `limit` (1–1,000)       |
+
+Station metadata and daily sensor-health responses include `simulated` provenance where relevant;
+series points, verdicts, and alert verdicts carry the observation's simulation flag.
 
 ## Live verdict feed
 

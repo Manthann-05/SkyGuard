@@ -31,6 +31,7 @@ SkyGuard supports three deployment topologies:
    - `REDIS_URL` = your Upstash `rediss://...` URL
    - `CORS_ORIGINS` = `http://localhost:3000` *(update to your Vercel URL in Step 5)*
 3. Wait for deploy to turn **Live**, then copy your Render URL (e.g. `https://skyguard-api.onrender.com`).
+   - The blueprint enables the protected demo-seed operation; it does not seed data on startup.
 
 > **Cold start note:** Render Free sleeps after 15 min idle (~30–50 s wake-up on the first visit). Free uptime monitoring hitting `GET /api/v1/healthz` every 14 min keeps it warm if needed (Render includes 750 free hours/month).
 
@@ -57,7 +58,34 @@ SkyGuard supports three deployment topologies:
    - `GET https://<vercel-domain>/lab` → ONNX model loads & shows inference time (`ms`)
    - Unauthenticated `POST /api/v1/stations` and `POST /api/v1/observations` → **`401`**
 
-### Step 6: Register a Demo Station & Provision Key
+### Step 6: Seed the Simulated Demo Network
+
+The seed operation creates seven clearly named simulated stations and up to 72 hours of hourly
+T/P/RH observations. It routes the immutable observations through the normal ingest and Redis
+worker pipeline; verdicts, alerts, health snapshots and imputations are produced by the worker.
+It never changes existing raw readings or adds synthetic model-performance metrics. The operation
+is idempotent: repeat requests reuse the stored demo-window timestamp and do not enqueue duplicates.
+
+1. In Vercel, set `NEXT_PUBLIC_DEMO_MODE=true` and redeploy so every page displays the simulated
+   data notice.
+2. From a trusted operator terminal, read `ADMIN_API_KEY` from Render's Environment settings and
+   call the protected endpoint:
+
+```bash
+curl -X POST https://<your-render-service>.onrender.com/api/v1/demo/seed \
+  -H "X-Admin-Key: $ADMIN_API_KEY"
+```
+
+3. Check `accepted_observation_count` and `queued_observation_count` in the response. The web UI
+   can show observations immediately; verdicts, alerts and health rows appear as the worker
+   processes the queue. Refresh the console after processing completes.
+4. Repeat the request if needed; already stored timestamps are not re-enqueued.
+
+For Docker Compose, set `ADMIN_API_KEY`, `DEMO_DATA_ENABLED=true`, and
+`NEXT_PUBLIC_DEMO_MODE=true` in `.env`, bring the stack up, then call
+`http://localhost:8000/api/v1/demo/seed` with the same `X-Admin-Key` header.
+
+### Step 7: Register a Separate Demo Station & Provision Key
 ```bash
 # Grab ADMIN_API_KEY from Render -> Environment
 curl -X POST https://<your-render-service>.onrender.com/api/v1/stations \

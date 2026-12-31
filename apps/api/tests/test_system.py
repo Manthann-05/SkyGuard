@@ -85,6 +85,8 @@ def test_metadata_contains_all_prd_tables() -> None:
     assert "simulated" in Base.metadata.tables["observations"].c
     assert "simulated" in Base.metadata.tables["verdicts"].c
     assert "pressure_type" in Base.metadata.tables["observations"].c
+    assert "simulated" in Base.metadata.tables["stations"].c
+    assert "simulated" in Base.metadata.tables["sensor_health"].c
     assert "severity_score" in Base.metadata.tables["verdicts"].c
     assert "severity_level" in Base.metadata.tables["verdicts"].c
     assert "explanation" in Base.metadata.tables["verdicts"].c

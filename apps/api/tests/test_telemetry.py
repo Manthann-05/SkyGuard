@@ -36,6 +36,7 @@ class _FakeTelemetryRepo:
                 cadence_s=3600,
                 pressure_type="station",
                 region="plains",
+                simulated=False,
             )
         }
         self.obs: dict[tuple[str, datetime], Observation] = {}
@@ -54,6 +55,7 @@ class _FakeTelemetryRepo:
             cadence_s=payload.cadence_s,
             pressure_type=payload.pressure_type.value,
             region=payload.region,
+            simulated=payload.simulated,
         )
         self.stations[payload.id] = st
         return st
@@ -148,6 +150,7 @@ class _FakeTelemetryRepo:
                 drift_rate=0.102,
                 days_to_oot_low=18,
                 days_to_oot_high=26,
+                simulated=False,
             )
         ]
 

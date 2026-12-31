@@ -2,8 +2,8 @@
 
 **Database:** PostgreSQL 16 with TimescaleDB
 **ORM/migrations:** SQLAlchemy 2, asyncpg, and Alembic
-**Schema source:** `apps/api/src/skyguard_api/models/entities.py` and
-`apps/api/alembic/versions/0001_initial_schema.py`
+**Schema source:** `apps/api/src/skyguard_api/models/entities.py` and the Alembic migrations under
+`apps/api/alembic/versions/`
 
 ---
 
@@ -13,6 +13,7 @@
 
 Station ID (primary key), name, latitude, longitude, elevation, cadence in seconds, pressure type,
 optional region, and creation timestamp.
+The `simulated` flag identifies stations created for a simulated dataset.
 
 ### `observations`
 
@@ -47,7 +48,8 @@ Alert lifecycle state linked to a verdict, including status, opened time, and op
 ### `sensor_health`
 
 Daily per-station/per-parameter health score, optional drift rate, and estimated days to lower/upper
-out-of-tolerance limits. The station, parameter, and day tuple is unique.
+out-of-tolerance limits, plus a `simulated` provenance flag. The station, parameter, and day tuple
+is unique.
 
 ### `api_keys`
 

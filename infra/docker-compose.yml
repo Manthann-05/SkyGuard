@@ -36,6 +36,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       API_KEY_PEPPER: ${API_KEY_PEPPER:-change-me-local-only}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      DEMO_DATA_ENABLED: ${DEMO_DATA_ENABLED:-false}
       EVAL_REPORT_PATH: /app/ml/artifacts/eval_phase4_report.json
     volumes:
       - ../ml/artifacts:/app/ml/artifacts:ro

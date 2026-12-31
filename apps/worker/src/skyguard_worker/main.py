@@ -397,12 +397,14 @@ async def _persist_verdict_and_side_effects(
                 text(
                     "INSERT INTO sensor_health "
                     "(id, station_id, parameter, day, score, drift_rate, "
-                    "days_to_oot_low, days_to_oot_high) "
-                    "VALUES (CAST(:id AS uuid), :sid, :param, :day, :score, :drift, :lo, :hi) "
+                    "days_to_oot_low, days_to_oot_high, simulated) "
+                    "VALUES (CAST(:id AS uuid), :sid, :param, :day, :score, :drift, "
+                    ":lo, :hi, :simulated) "
                     "ON CONFLICT (station_id, parameter, day) DO UPDATE SET "
                     "score = EXCLUDED.score, drift_rate = EXCLUDED.drift_rate, "
                     "days_to_oot_low = EXCLUDED.days_to_oot_low, "
-                    "days_to_oot_high = EXCLUDED.days_to_oot_high"
+                    "days_to_oot_high = EXCLUDED.days_to_oot_high, "
+                    "simulated = EXCLUDED.simulated"
                 ),
                 {
                     "id": str(uuid4()),
@@ -413,6 +415,7 @@ async def _persist_verdict_and_side_effects(
                     "drift": health.drift_rate_per_day,
                     "lo": health.days_to_oot_low,
                     "hi": health.days_to_oot_high,
+                    "simulated": any(h.simulated for h in history),
                 },
             )
 

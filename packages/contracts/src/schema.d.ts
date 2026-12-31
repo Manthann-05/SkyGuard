@@ -175,6 +175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo/seed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seed Demo Data */
+        post: operations["seed_demo_data_api_v1_demo_seed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -201,6 +218,31 @@ export interface components {
             /** Closed At */
             closed_at?: string | null;
             verdict: components["schemas"]["VerdictItem"];
+        };
+        /** DemoSeedResponse */
+        DemoSeedResponse: {
+            /** Dataset */
+            dataset: string;
+            /** Simulated */
+            simulated: boolean;
+            /** Station Count */
+            station_count: number;
+            /** Generated Observation Count */
+            generated_observation_count: number;
+            /** Accepted Observation Count */
+            accepted_observation_count: number;
+            /** Queued Observation Count */
+            queued_observation_count: number;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -319,6 +361,11 @@ export interface components {
             days_to_oot_low?: number | null;
             /** Days To Oot High */
             days_to_oot_high?: number | null;
+            /**
+             * Simulated
+             * @default false
+             */
+            simulated: boolean;
         };
         /** SeriesPoint */
         SeriesPoint: {
@@ -377,6 +424,11 @@ export interface components {
             pressure_type: components["schemas"]["PressureType"];
             /** Region */
             region?: string | null;
+            /**
+             * Simulated
+             * @default false
+             */
+            simulated: boolean;
         };
         /** StationResponse */
         StationResponse: {
@@ -395,6 +447,11 @@ export interface components {
             pressure_type: components["schemas"]["PressureType"];
             /** Region */
             region?: string | null;
+            /**
+             * Simulated
+             * @default false
+             */
+            simulated: boolean;
         };
         /** StationSeriesResponse */
         StationSeriesResponse: {
@@ -791,6 +848,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    seed_demo_data_api_v1_demo_seed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoSeedResponse"];
                 };
             };
         };

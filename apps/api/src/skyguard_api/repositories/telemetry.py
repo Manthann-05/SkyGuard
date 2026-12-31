@@ -39,6 +39,7 @@ class TelemetryRepository:
                 cadence_s=payload.cadence_s,
                 pressure_type=payload.pressure_type.value,
                 region=payload.region,
+                simulated=payload.simulated,
             )
             .on_conflict_do_update(
                 index_elements=[Station.id],
@@ -50,6 +51,7 @@ class TelemetryRepository:
                     "cadence_s": payload.cadence_s,
                     "pressure_type": payload.pressure_type.value,
                     "region": payload.region,
+                    "simulated": payload.simulated,
                 },
             )
             .returning(Station)

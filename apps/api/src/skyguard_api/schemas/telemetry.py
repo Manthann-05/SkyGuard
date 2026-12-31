@@ -18,6 +18,7 @@ class StationCreate(BaseModel):
     cadence_s: int = Field(default=3600, ge=1, le=86400)
     pressure_type: PressureType = PressureType.STATION
     region: str | None = Field(default=None, max_length=64)
+    simulated: bool = False
 
 
 class ObservationIn(BaseModel):
@@ -109,3 +110,15 @@ class SensorHealthItem(BaseModel):
     drift_rate: float | None = None
     days_to_oot_low: int | None = None
     days_to_oot_high: int | None = None
+    simulated: bool = False
+
+
+class DemoSeedResponse(BaseModel):
+    dataset: str
+    simulated: bool
+    station_count: int
+    generated_observation_count: int
+    accepted_observation_count: int
+    queued_observation_count: int
+    window_start: datetime
+    window_end: datetime

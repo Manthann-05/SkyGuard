@@ -263,6 +263,7 @@ class TelemetryService:
                 drift_rate=r.drift_rate,
                 days_to_oot_low=r.days_to_oot_low,
                 days_to_oot_high=r.days_to_oot_high,
+                simulated=r.simulated,
             )
             for r in rows
         ]
