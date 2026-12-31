@@ -6,6 +6,13 @@ SkyGuard supports three deployment topologies:
 2. **Docker Compose** — local development or single-VPS deployment (full TimescaleDB hypertable).
 3. **Separate API/Worker PaaS** — use `infra/Dockerfile.api` and `infra/Dockerfile.worker` if scaling beyond free tier.
 
+## Current hosted deployment
+
+- Web app: [https://sky-guard-iota.vercel.app/](https://sky-guard-iota.vercel.app/)
+- API base URL: `https://skyguard-api-hnws.onrender.com/api/v1`
+- API health: [https://skyguard-api-hnws.onrender.com/api/v1/healthz](https://skyguard-api-hnws.onrender.com/api/v1/healthz)
+- Live feed: `wss://skyguard-api-hnws.onrender.com/api/v1/live`
+
 ---
 
 ## Option 1: $0/month Free Tier (Vercel + Render + Neon + Upstash)
@@ -25,12 +32,13 @@ SkyGuard supports three deployment topologies:
 
 ### Step 3: Free Backend (Render)
 1. Sign up at [render.com](https://render.com) → **New → Blueprint** → connect `Manthann-05/SkyGuard`.
-   - Render detects [render.yaml](../../render.yaml) automatically (`plan: free`, `infra/Dockerfile.render`, health check `/api/v1/healthz`, auto-generated 32+ char `API_KEY_PEPPER` and `ADMIN_API_KEY`).
+   - Render detects [render.yaml](../render.yaml) automatically (`plan: free`, `infra/Dockerfile.render`, health check `/api/v1/healthz`, auto-generated 32+ char `API_KEY_PEPPER` and `ADMIN_API_KEY`).
 2. Fill in the 3 prompted env vars:
    - `DATABASE_URL` = your Neon connection string
    - `REDIS_URL` = your Upstash `rediss://...` URL
-   - `CORS_ORIGINS` = `http://localhost:3000` *(update to your Vercel URL in Step 5)*
-3. Wait for deploy to turn **Live**, then copy your Render URL (e.g. `https://skyguard-api.onrender.com`).
+   - `CORS_ORIGINS` = `https://sky-guard-iota.vercel.app`
+3. Wait for deploy to turn **Live**. The current Render URL is
+   `https://skyguard-api-hnws.onrender.com`.
    - The blueprint enables the protected demo-seed operation; it does not seed data on startup.
 
 > **Cold start note:** Render Free sleeps after 15 min idle (~30–50 s wake-up on the first visit). Free uptime monitoring hitting `GET /api/v1/healthz` every 14 min keeps it warm if needed (Render includes 750 free hours/month).
@@ -43,19 +51,18 @@ SkyGuard supports three deployment topologies:
    - **Install Command:** `pnpm install --frozen-lockfile`
    - **Build Command:** `cd ../.. && pnpm build:web`
 3. Add **Environment Variables** *(baked at build time!)*:
-   - `NEXT_PUBLIC_API_BASE_URL` = `https://<your-render-service>.onrender.com/api/v1`
-   - `NEXT_PUBLIC_WS_URL` = `wss://<your-render-service>.onrender.com/api/v1/live`
-4. Click **Deploy** and copy your live Vercel URL (e.g. `https://skyguard.vercel.app`).
+   - `NEXT_PUBLIC_API_BASE_URL` = `https://skyguard-api-hnws.onrender.com/api/v1`
+   - `NEXT_PUBLIC_WS_URL` = `wss://skyguard-api-hnws.onrender.com/api/v1/live`
+4. Click **Deploy**. The current Vercel URL is `https://sky-guard-iota.vercel.app/`.
 
 ### Step 5: Connect CORS & Smoke-Test
 1. On Render → `skyguard-api` → **Environment**:
-   - Update `CORS_ORIGINS` = `https://<your-vercel-domain>.vercel.app`
-   - *(Optional)* `CORS_ORIGIN_REGEX` = `^https://skyguard-.*\.vercel\.app$`
+   - Set `CORS_ORIGINS` = `https://sky-guard-iota.vercel.app`
    - Save (Render auto-redeploys).
 2. Verify:
-   - `GET https://<render-service>.onrender.com/api/v1/healthz` → `{"status":"ok","database":"connected",...}`
-   - `GET https://<vercel-domain>/console` → API connected, `Live socket connected`
-   - `GET https://<vercel-domain>/lab` → ONNX model loads & shows inference time (`ms`)
+   - `GET https://skyguard-api-hnws.onrender.com/api/v1/healthz` → `{"status":"ok","database":"connected",...}`
+   - `GET https://sky-guard-iota.vercel.app/console` → API connected, `Live socket connected`
+   - `GET https://sky-guard-iota.vercel.app/lab` → ONNX model loads & shows inference time (`ms`)
    - Unauthenticated `POST /api/v1/stations` and `POST /api/v1/observations` → **`401`**
 
 ### Step 6: Seed the Simulated Demo Network
@@ -72,7 +79,7 @@ is idempotent: repeat requests reuse the stored demo-window timestamp and do not
    call the protected endpoint:
 
 ```bash
-curl -X POST https://<your-render-service>.onrender.com/api/v1/demo/seed \
+curl -X POST https://skyguard-api-hnws.onrender.com/api/v1/demo/seed \
   -H "X-Admin-Key: $ADMIN_API_KEY"
 ```
 
@@ -88,7 +95,7 @@ For Docker Compose, set `ADMIN_API_KEY`, `DEMO_DATA_ENABLED=true`, and
 ### Step 7: Register a Separate Demo Station & Provision Key
 ```bash
 # Grab ADMIN_API_KEY from Render -> Environment
-curl -X POST https://<your-render-service>.onrender.com/api/v1/stations \
+curl -X POST https://skyguard-api-hnws.onrender.com/api/v1/stations \
   -H "Content-Type: application/json" \
   -H "X-Admin-Key: $ADMIN_API_KEY" \
   -d '{"id":"IND-DEL-DEMO","name":"Delhi Demo (Simulated)","lat":28.5844,"lon":77.2058,"elevation_m":216,"cadence_s":3600,"pressure_type":"station","region":"plains"}'
