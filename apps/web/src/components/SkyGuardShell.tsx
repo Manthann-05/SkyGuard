@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 
 const NAV_ITEMS = [
   { href: "/console", label: "Console" },
-  { href: "/health", label: "Sensor health" },
+  { href: "/health", label: "Health" },
   { href: "/lab", label: "Fault Lab" },
   { href: "/replay", label: "Replay" },
 ];
@@ -34,34 +34,39 @@ export function SkyGuardShell({ children }: { children: ReactNode }) {
     try {
       window.localStorage.setItem("skyguard-theme", enabled ? "night" : "day");
     } catch {
-      // Ignore storage failures in restricted browsing contexts.
+      // Ignore storage errors in restricted contexts.
     }
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-chart text-ink">
       <a
         href="#main-content"
-        className="sr-only z-50 rounded bg-chart p-3 text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        className="sr-only z-50 rounded-[6px] border-2 border-ink bg-surface p-3 text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
         Skip to content
       </a>
-      <header className="border-b-2 border-ink bg-chart">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <Link href="/" className="flex items-center gap-3" aria-label="SkyGuard home">
-            <span className="flex size-10 items-center justify-center border-2 border-ink bg-isobar text-sm font-bold text-white">
+      <header className="sticky top-0 z-40 border-b-2 border-ink bg-surface">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+          <Link
+            href="/"
+            className="flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
+            aria-label="SkyGuard home"
+          >
+            <span className="sg-card-3d-sm flex size-10 items-center justify-center bg-isobar text-sm font-black tracking-tight text-white">
               SG
             </span>
             <span>
-              <span className="block text-lg font-bold leading-tight">SkyGuard</span>
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/70">
-                AWS trust console
+              <span className="display-wdth block text-xl font-bold leading-none">SkyGuard</span>
+              <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
+                AWS Trust Layer
               </span>
             </span>
           </Link>
+
           <nav
             aria-label="Main navigation"
-            className="order-3 flex w-full gap-2 sm:order-none sm:w-auto"
+            className="order-3 flex w-full flex-wrap gap-1.5 sm:order-none sm:w-auto"
           >
             {NAV_ITEMS.map((item) => {
               const active =
@@ -73,11 +78,11 @@ export function SkyGuardShell({ children }: { children: ReactNode }) {
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={[
-                    "inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-semibold",
+                    "inline-flex min-h-11 items-center rounded-[6px] px-3.5 text-sm font-bold transition-colors",
                     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar",
                     active
-                      ? "border-isobar text-isobar"
-                      : "border-transparent text-ink/75 hover:border-ink hover:text-ink",
+                      ? "border-2 border-ink bg-ink text-chart"
+                      : "border-2 border-transparent text-ink hover:border-ink hover:bg-surface-muted",
                   ].join(" ")}
                 >
                   {item.label}
@@ -85,21 +90,27 @@ export function SkyGuardShell({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="sg-btn-shadow inline-flex min-h-11 items-center rounded-[6px] border-2 border-ink bg-chart px-3 text-xs font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
-            aria-pressed={nightShift}
-          >
-            {nightShift ? "Day shift" : "Night shift"}
-          </button>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="sg-btn-shadow inline-flex min-h-11 items-center rounded-[6px] border-2 border-ink bg-surface-muted px-3.5 text-xs font-bold uppercase tracking-wider text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
+              aria-pressed={nightShift}
+            >
+              {nightShift ? "Light shift" : "Night shift"}
+            </button>
+          </div>
         </div>
       </header>
-      <main id="main-content" className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 sm:py-10">
+
+      <main id="main-content" className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 sm:py-12">
         {children}
       </main>
-      <footer className="border-t border-ink/30 px-5 py-5 text-center text-xs text-ink/70">
-        SkyGuard · T (°C) · P (hPa) · RH (%) · Times shown in IST
+
+      <footer className="mt-8 border-t-2 border-ink bg-surface-muted px-5 py-6 text-center text-xs font-medium text-muted">
+        SkyGuard · SIH 2026 PS 26073 (MoES / IMD) · T (°C) · P (hPa) · RH (%) · Times displayed in
+        IST
       </footer>
     </div>
   );

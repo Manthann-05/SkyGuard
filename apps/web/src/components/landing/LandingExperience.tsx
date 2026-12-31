@@ -1,195 +1,332 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { StationGlobe } from "@/components/landing/StationGlobe";
-import { useApiResource } from "@/lib/useApiResource";
+import { useEffect, useState } from "react";
+import { DataSourceBadge } from "@/components/ui/StatusBadge";
 import type { Station } from "@/lib/api";
+import { useApiResource } from "@/lib/useApiResource";
 
-const CASCADE = [
-  ["L0", "Ingest", "Shape, order, duplicates"],
-  ["L1", "Physics", "Range and physical rules"],
-  ["L2", "Temporal", "Station-specific history"],
-  ["L3", "Multivariate", "Relationships between channels"],
-  ["L4", "Spatial", "Residuals across neighbours"],
-  ["L5", "Verdict", "Evidence and calibrated confidence"],
+const StevensonScreen3D = dynamic(
+  () => import("@/components/scenes/StevensonScreen3D").then((m) => m.StevensonScreen3D),
+  { ssr: false, loading: () => <ScenePlaceholder label="Loading 3D Stevenson screen…" /> },
+);
+
+const SynopticField3D = dynamic(
+  () => import("@/components/scenes/SynopticField3D").then((m) => m.SynopticField3D),
+  { ssr: false, loading: () => <ScenePlaceholder label="Loading 3D synoptic relief…" /> },
+);
+
+function ScenePlaceholder({ label }: { label: string }) {
+  return (
+    <div className="flex h-[360px] w-full items-center justify-center rounded-[12px] bg-surface-muted text-sm font-semibold text-muted sm:h-[460px]">
+      {label}
+    </div>
+  );
+}
+
+const CASCADE_CHAPTERS = [
+  ["L0", "Ingest", "Schema, order, duplicates, sentinels, and unit mix-ups.", "bg-ink text-white"],
+  [
+    "L1",
+    "Physics",
+    "Elevation pressure bounds, dew point sanity, monsoon RH guard.",
+    "bg-isobar text-white",
+  ],
+  [
+    "L2",
+    "Temporal",
+    "Annual, 24 h, and 12 h tropical pressure tide harmonics.",
+    "bg-isobar text-white",
+  ],
+  [
+    "L3",
+    "Multivariate",
+    "359-weight 1D Conv Autoencoder on 24 h T/P/RH windows.",
+    "bg-occluded text-white",
+  ],
+  [
+    "L4",
+    "Spatial",
+    "Distance & elevation-weighted neighbour residual witnesses.",
+    "bg-clear text-white",
+  ],
+  [
+    "L5",
+    "Verdict",
+    "Calibrated LightGBM fusion, split conformal gate & TreeSHAP.",
+    "bg-warm-front text-white",
+  ],
 ] as const;
 
 export function LandingExperience() {
   const stations = useApiResource<Station[]>("/stations?limit=500");
   const stationData = stations.status === "success" ? stations.data : [];
-  const globeLabel =
-    stations.status === "loading"
-      ? "Loading stations from the API…"
-      : stations.status === "error"
-        ? "Station API unavailable. The schematic view has no station markers."
-        : `${stations.data.length} station coordinates from the API · schematic, not a geographic map`;
+  const [explodeRatio, setExplodeRatio] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      // Gently explode the Stevenson screen as user scrolls into Chapter 2
+      const ratio = Math.max(0, Math.min(1, (y - 120) / 560));
+      setExplodeRatio(ratio);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
-    <main className="overflow-clip">
-      <nav
-        aria-label="Main navigation"
-        className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8"
-      >
-        <Link href="/" className="text-sm font-bold uppercase tracking-[0.16em]">
-          SkyGuard <span className="text-isobar">/ Field notes</span>
-        </Link>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
-          <Link className="min-h-11 content-center underline underline-offset-4" href="/console">
-            Console
+    <div className="min-h-screen bg-chart text-ink">
+      {/* Top editorial bar */}
+      <header className="sticky top-0 z-40 border-b-2 border-ink bg-surface">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="sg-card-3d-sm flex size-10 items-center justify-center bg-isobar text-sm font-black text-white">
+              SG
+            </span>
+            <span className="display-wdth text-xl font-bold tracking-tight">SkyGuard</span>
           </Link>
-          <Link className="min-h-11 content-center underline underline-offset-4" href="/lab">
-            Fault Lab
-          </Link>
-          <Link className="min-h-11 content-center underline underline-offset-4" href="/replay">
-            Replay
-          </Link>
-        </div>
-      </nav>
-
-      <section
-        aria-labelledby="landing-title"
-        className="relative mx-auto grid min-h-[min(850px,calc(100svh-72px))] max-w-[1440px] items-center gap-8 px-5 pb-16 pt-8 sm:px-8 lg:grid-cols-[1.05fr_0.95fr]"
-      >
-        <div className="parallax-layer-front relative z-10 max-w-3xl">
-          <p className="mb-5 text-xs font-bold uppercase tracking-[0.2em] text-isobar">
-            SIH 2026 · PS 26073 · MoES / IMD
-          </p>
-          <h1
-            id="landing-title"
-            className="kinetic-heading display-wdth max-w-3xl text-5xl font-bold leading-[0.94] tracking-tight sm:text-7xl xl:text-8xl"
-          >
-            Weather is real.
-            <br />
-            Sensors can be wrong.
-          </h1>
-          <p className="mt-6 max-w-xl text-base leading-7 text-ink/80 sm:text-lg">
-            SkyGuard puts each station reading in context: its physics, its own history, and the
-            neighbours that saw the same sky.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-4">
+          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1 sm:gap-2">
             <Link
               href="/console"
-              className="sg-btn-shadow inline-flex min-h-11 items-center justify-center rounded-[6px] border-2 border-ink bg-isobar px-5 py-2.5 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
+              className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
             >
-              Open network console
+              Console
             </Link>
             <Link
-              href="/replay"
-              className="inline-flex min-h-11 items-center justify-center rounded-[6px] border-2 border-ink bg-chart px-5 py-2.5 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
+              href="/health"
+              className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
             >
-              Replay station evidence
-            </Link>
-          </div>
-          <p className="mt-8 max-w-lg border-l-2 border-occluded pl-4 text-sm leading-6 text-ink/75">
-            Measured inputs: temperature (°C), station pressure (hPa), and relative humidity (%).
-            Location and time provide context.
-          </p>
-        </div>
-
-        <div className="parallax-layer-back relative">
-          <div className="isobar-orbit pointer-events-none absolute -inset-4" aria-hidden="true">
-            <svg viewBox="0 0 640 560" className="h-full w-full" fill="none">
-              <path d="M22 284C84 112 171 62 301 94c112 27 125 142 246 100 25-9 49-24 71-45" />
-              <path d="M5 323c81-177 171-223 305-188 112 29 128 132 238 92 31-11 53-27 79-47" />
-              <path d="M0 362c82-167 184-206 311-166 104 33 132 113 228 79 35-12 64-29 88-47" />
-              <path d="M37 406c77-131 175-172 286-137 89 28 116 96 205 66 40-14 68-31 94-48" />
-            </svg>
-          </div>
-          <div className="relative z-10">
-            <StationGlobe
-              stations={stationData}
-              label={
-                stations.status === "success"
-                  ? globeLabel
-                  : stations.status === "error"
-                    ? globeLabel
-                    : "Station markers appear when the API responds."
-              }
-            />
-          </div>
-          {stations.status === "error" ? (
-            <p role="status" className="mt-2 text-center text-xs text-ink/70">
-              {stations.message}
-            </p>
-          ) : null}
-        </div>
-
-        <p className="absolute bottom-3 left-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/55 sm:left-8">
-          Scroll to follow one observation through the trust layer
-        </p>
-      </section>
-
-      <section className="border-y-2 border-ink bg-ink px-5 py-14 text-chart sm:px-8 sm:py-20">
-        <div className="mx-auto grid max-w-[1280px] gap-8 lg:grid-cols-[0.75fr_1.25fr]">
-          <div className="parallax-layer-front">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-chart/70">
-              The reading is only the beginning
-            </p>
-            <h2 className="display-wdth mt-4 max-w-xl text-4xl font-bold leading-tight sm:text-6xl">
-              Six layers.
-              <br />
-              One accountable verdict.
-            </h2>
-            <p className="mt-5 max-w-md text-sm leading-6 text-chart/80">
-              Cheap physical checks run first. Temporal, multivariate, and spatial evidence then
-              helps separate a local sensor fault from a coherent weather event.
-            </p>
-          </div>
-          <ol className="divide-y divide-chart/30 border-y border-chart/40">
-            {CASCADE.map(([layer, title, description]) => (
-              <li
-                key={layer}
-                className="grid gap-2 py-4 sm:grid-cols-[70px_170px_1fr] sm:items-baseline"
-              >
-                <span className="font-mono text-sm font-bold text-chart/65">{layer}</span>
-                <h3 className="text-lg font-semibold">{title}</h3>
-                <p className="text-sm text-chart/75">{description}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section className="mx-auto grid max-w-[1280px] gap-8 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-2">
-        <div className="parallax-layer-front border-l-4 border-warm-front pl-5">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-warm-front">
-            Evidence, not replacement
-          </p>
-          <h2 className="display-wdth mt-3 text-4xl font-bold sm:text-5xl">
-            Raw observations stay immutable.
-          </h2>
-          <p className="mt-4 max-w-xl text-sm leading-6 text-ink/80">
-            A suspicious value remains in the record. Any imputation is kept beside it, with its own
-            method and uncertainty, for a person to review.
-          </p>
-        </div>
-        <div className="parallax-layer-back flex flex-col justify-center border-t-2 border-ink pt-6 lg:border-l-2 lg:border-t-0 lg:pl-8 lg:pt-0">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-isobar">
-            Replay the station record
-          </p>
-          <p className="mt-3 text-lg font-semibold">
-            Step through API observations, timestamps, verdicts, and reported simulation status.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-4">
-            <Link
-              href="/replay"
-              className="min-h-11 content-center font-semibold text-isobar underline underline-offset-4"
-            >
-              Open observation replay
+              Health
             </Link>
             <Link
               href="/lab"
-              className="min-h-11 content-center font-semibold text-isobar underline underline-offset-4"
+              className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
             >
-              Try the simulated Fault Lab
+              Fault Lab
             </Link>
-          </div>
+            <Link
+              href="/replay"
+              className="min-h-11 content-center rounded-[6px] px-3 text-sm font-bold hover:bg-surface-muted"
+            >
+              Replay
+            </Link>
+            <Link
+              href="/console"
+              className="sg-btn-shadow ml-1 inline-flex min-h-11 items-center rounded-[6px] border-2 border-ink bg-isobar px-4 text-sm font-bold text-white"
+            >
+              Open app →
+            </Link>
+          </nav>
         </div>
-      </section>
+      </header>
 
-      <footer className="border-t border-ink/40 px-5 py-6 text-center text-xs text-ink/70">
-        SkyGuard · Schematic globe markers use station API coordinates · No gradients
+      <main>
+        {/* CHAPTER 1: HERO — Massive bold typography + Live 3D Stevenson Screen */}
+        <section
+          aria-labelledby="hero-title"
+          className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-16 pt-10 sm:px-8 lg:min-h-[calc(100svh-80px)] lg:grid-cols-[1.1fr_0.9fr] lg:py-14"
+        >
+          <div className="parallax-layer-front">
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <span className="inline-flex min-h-8 items-center rounded-[6px] border-2 border-ink bg-surface px-3 text-[11px] font-bold uppercase tracking-[0.16em] text-isobar">
+                SIH 2026 · PS 26073 · MoES / IMD
+              </span>
+              <DataSourceBadge source={stations.source} onRetry={stations.retry} />
+            </div>
+
+            <h1
+              id="hero-title"
+              className="kinetic-heading display-wdth text-6xl font-bold leading-[0.9] tracking-tight sm:text-8xl xl:text-[6.8rem]"
+            >
+              52.9 °C.
+              <br />
+              <span className="text-warm-front">Was it real?</span>
+            </h1>
+
+            <p className="mt-7 max-w-xl text-lg font-medium leading-8 text-muted sm:text-xl">
+              SkyGuard is a real-time 3D trust layer for Automatic Weather Stations. It inspects
+              only <strong className="text-ink">Temperature (°C)</strong>,{" "}
+              <strong className="text-ink">Pressure (hPa)</strong>, and{" "}
+              <strong className="text-ink">Relative Humidity (%)</strong> to separate genuine
+              weather events from faulty sensors.
+            </p>
+
+            <div className="mt-9 flex flex-wrap gap-4">
+              <Link
+                href="/console"
+                className="sg-btn-shadow inline-flex min-h-12 items-center justify-center rounded-[8px] border-2 border-ink bg-isobar px-7 text-base font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
+              >
+                Launch Operations Console
+              </Link>
+              <Link
+                href="/lab"
+                className="sg-btn-shadow inline-flex min-h-12 items-center justify-center rounded-[8px] border-2 border-ink bg-surface px-7 text-base font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-isobar"
+              >
+                Break a Sensor (Fault Lab)
+              </Link>
+            </div>
+
+            <div className="mt-10 grid max-w-xl grid-cols-3 gap-3">
+              <div className="sg-card-3d-sm p-4">
+                <p className="font-mono text-2xl font-bold tabular-nums sm:text-3xl">6</p>
+                <p className="mt-0.5 text-xs font-bold uppercase tracking-wider text-muted">
+                  AI/ML Layers
+                </p>
+              </div>
+              <div className="sg-card-3d-sm p-4">
+                <p className="font-mono text-2xl font-bold tabular-nums text-isobar sm:text-3xl">
+                  {stationData.length}
+                </p>
+                <p className="mt-0.5 text-xs font-bold uppercase tracking-wider text-muted">
+                  AWS Sites
+                </p>
+              </div>
+              <div className="sg-card-3d-sm p-4">
+                <p className="font-mono text-2xl font-bold tabular-nums text-clear sm:text-3xl">
+                  &lt; 2s
+                </p>
+                <p className="mt-0.5 text-xs font-bold uppercase tracking-wider text-muted">
+                  Alert Target
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="sg-stage-frame p-3 sm:p-4">
+            <StevensonScreen3D exploded={explodeRatio} />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-bold uppercase tracking-wider text-muted">
+              <span>Stevenson screen · T / P / RH probes</span>
+              <button
+                type="button"
+                onClick={() => setExplodeRatio((v) => (v > 0.5 ? 0 : 1))}
+                className="rounded-[5px] border-2 border-ink bg-surface px-2.5 py-1 text-[11px] font-bold text-ink hover:bg-chart"
+              >
+                {explodeRatio > 0.5 ? "Assemble 3D view" : "Explode sensors"}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* CHAPTER 2: THE 3D FIELD — Neighbours are witnesses */}
+        <section className="border-y-2 border-ink bg-surface py-20 sm:py-28">
+          <div className="mx-auto grid max-w-[1440px] items-center gap-12 px-5 sm:px-8 lg:grid-cols-[0.95fr_1.05fr]">
+            <div className="sg-stage-frame order-2 p-3 sm:p-4 lg:order-1">
+              <SynopticField3D stations={stationData} faultStationId="IND-DEL-MUNG" />
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-semibold text-muted">
+                <span>
+                  <span className="text-warm-front">●</span> Fault outlier ·{" "}
+                  <span className="text-occluded">━</span> Spatial witness links
+                </span>
+                <span className="uppercase tracking-wider">Simulated reconstruction</span>
+              </div>
+            </div>
+
+            <div className="order-1 lg:order-2">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-occluded">
+                Chapter 02 · Spatial Corroboration
+              </p>
+              <h2 className="display-wdth mt-3 text-4xl font-bold leading-[0.96] sm:text-6xl">
+                The heat was real.
+                <br />
+                The reading was not.
+              </h2>
+              <p className="mt-6 max-w-xl text-base leading-7 text-muted sm:text-lg">
+                On 29 May 2024, Mungeshpur reported 52.9 °C while nearby Delhi stations read
+                45.2–49.1 °C. SkyGuard compares each station against its own harmonic baseline and
+                weighs distance- and elevation-aware residuals from surrounding witnesses.
+              </p>
+              <div className="mt-7 grid gap-3 sm:grid-cols-2">
+                <div className="sg-card-3d-sm border-warm-front p-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-warm-front">
+                    Single outlier
+                  </p>
+                  <p className="mt-1 text-sm font-semibold">
+                    Flagged as <span className="font-mono">step_bias</span> with imputed 90%
+                    interval stored beside raw data.
+                  </p>
+                </div>
+                <div className="sg-card-3d-sm border-occluded p-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-occluded">
+                    Coherent neighbours
+                  </p>
+                  <p className="mt-1 text-sm font-semibold">
+                    Protected as <span className="font-mono">weather_event</span> — cyclones and
+                    heatwaves stay unflagged.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* CHAPTER 3: SIX-LAYER ARCHITECTURE */}
+        <section className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 sm:py-28">
+          <div className="max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-isobar">
+              Chapter 03 · Six-Layer Cascade
+            </p>
+            <h2 className="display-wdth mt-3 text-4xl font-bold leading-[0.96] sm:text-6xl">
+              Cheap rules first.
+              <br />
+              Deep learning when physics isn&apos;t enough.
+            </h2>
+          </div>
+
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {CASCADE_CHAPTERS.map(([code, title, desc, badgeStyle]) => (
+              <article key={code} className="sg-card-3d sg-card-3d-hover flex flex-col p-6">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex min-h-9 items-center rounded-[6px] border-2 border-ink px-3 font-mono text-sm font-bold ${badgeStyle}`}
+                  >
+                    {code}
+                  </span>
+                  <span className="font-mono text-xs font-semibold text-muted">CASCADE</span>
+                </div>
+                <h3 className="display-wdth mt-5 text-2xl font-bold">{title}</h3>
+                <p className="mt-2 text-sm leading-6 text-muted">{desc}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* CHAPTER 4: CTA */}
+        <section className="border-t-2 border-ink bg-ink px-5 py-20 text-chart sm:px-8 sm:py-24">
+          <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-chart/70">
+                Try it live · Zero setup required
+              </p>
+              <h2 className="display-wdth mt-3 max-w-3xl text-4xl font-bold leading-[0.96] sm:text-6xl">
+                Break a sensor in your browser.
+                <br />
+                Watch the neural net catch it.
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-4">
+              <Link
+                href="/lab"
+                className="inline-flex min-h-12 items-center rounded-[8px] border-2 border-chart bg-warm-front px-7 text-base font-bold text-white shadow-[4px_4px_0_0_#f6f5f0] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-1 active:translate-y-1 active:shadow-none"
+              >
+                Open 3D Fault Lab
+              </Link>
+              <Link
+                href="/replay"
+                className="inline-flex min-h-12 items-center rounded-[8px] border-2 border-chart bg-chart px-7 text-base font-bold text-ink"
+              >
+                Replay History
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t-2 border-ink bg-surface px-5 py-6 text-center text-xs font-semibold text-muted">
+        SkyGuard · SIH 2026 Problem Statement 26073 (MoES / IMD) · Zero gradients · Raw observations
+        remain immutable
       </footer>
-    </main>
+    </div>
   );
 }
